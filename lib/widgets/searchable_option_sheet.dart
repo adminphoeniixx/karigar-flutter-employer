@@ -48,8 +48,15 @@ class _SearchableOptionSheetState extends State<_SearchableOptionSheet> {
   @override
   Widget build(BuildContext context) {
     final normalized = query.trim().toLowerCase();
+    final sounds = soundsLike(normalized);
     final matches = widget.values.toSet().where((value) {
-      return normalized.isEmpty || value.toLowerCase().contains(normalized);
+      if (normalized.isEmpty || value.toLowerCase().contains(normalized)) {
+        return true;
+      }
+      // Indian names are spelt many ways: "Moosanagar" finds "Musa Nagar".
+      return widget.allowCustom &&
+          sounds.length >= 3 &&
+          soundsLike(value).contains(sounds);
     }).toList();
     // List.sort is not stable: with an empty search every rank ties and the
     // A–Z list came out shuffled (Haryana above Andhra Pradesh). Keep the
@@ -161,4 +168,31 @@ class _SearchableOptionSheetState extends State<_SearchableOptionSheet> {
       ),
     );
   }
+}
+
+/// A spelling-free key for Indian place names: no spaces or marks, long
+/// vowels and common letter pairs folded ("oo" = "u", "w" = "v", "sh" = "s"),
+/// doubled letters once.
+String soundsLike(String text) {
+  var key = text.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+  const pairs = {
+    'oo': 'u',
+    'ou': 'u',
+    'ee': 'i',
+    'aa': 'a',
+    'ph': 'f',
+    'sh': 's',
+    'kh': 'k',
+    'gh': 'g',
+    'th': 't',
+    'dh': 'd',
+    'bh': 'b',
+    'ch': 'c',
+    'w': 'v',
+    'z': 'j',
+    'q': 'k',
+    'y': 'i',
+  };
+  pairs.forEach((from, to) => key = key.replaceAll(from, to));
+  return key.replaceAllMapped(RegExp(r'(.)\1+'), (m) => m[1]!);
 }
