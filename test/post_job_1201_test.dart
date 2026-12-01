@@ -284,4 +284,69 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets('a job cannot be saved live without the whole contact', (
+    tester,
+  ) async {
+    var saved = false;
+    await openForm(
+      tester,
+      PostJobScreen(
+        job: EmployerJob.fromJson(
+          job({
+            'contact_name': '',
+            'contact_designation': '',
+            'contact_phone': '',
+            'contact_company': '',
+            'contact_email': '',
+            'contact_address': '',
+          }),
+        ),
+      ),
+      (request) => saved = saved || request.method == 'PUT',
+    );
+    for (var step = 0; step < 3; step++) {
+      await next(tester);
+    }
+
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isFalse);
+    for (final message in [
+      'Enter the contact person’s name.',
+      'Enter the contact person’s designation.',
+      'Enter a valid 10-digit mobile number.',
+      'Enter the company name.',
+      'Enter a valid contact email.',
+      'Enter the company’s complete address.',
+    ]) {
+      expect(find.textContaining(message), findsWidgets, reason: message);
+    }
+  });
+
+  testWidgets('an email that is not verified stops the save', (tester) async {
+    var saved = false;
+    await openForm(
+      tester,
+      PostJobScreen(
+        job: EmployerJob.fromJson(
+          job({'status': 'draft', 'is_draft': true, 'published_at': null}),
+        ),
+      ),
+      (request) => saved = saved || request.method == 'PUT',
+    );
+    for (var step = 0; step < 3; step++) {
+      await next(tester);
+    }
+
+    await tester.tap(find.text('Publish'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isFalse);
+    expect(
+      find.textContaining('Verify this email with the code we send to it.'),
+      findsWidgets,
+    );
+  });
 }

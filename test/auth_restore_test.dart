@@ -84,4 +84,53 @@ void main() {
     expect(restored, isTrue);
     expect(auth.authenticated, isTrue);
   });
+
+  /// An offline start of a phone that remembers [user].
+  Future<AuthController> offlineStartRemembering(
+    Map<String, dynamic> user,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'employer_auth_token': 'saved',
+      'employer_user': jsonEncode(user),
+    });
+    final auth = AuthController(
+      EmployerApiService(
+        ApiClient(
+          client: MockClient(
+            (_) async => throw const SocketException('Network is unreachable'),
+          ),
+        ),
+      ),
+    );
+    await auth.restore();
+    return auth;
+  }
+
+  test('an offline start still sends a half-done sign-up back to it', () async {
+    final auth = await offlineStartRemembering({'id': 7, 'hiring_as': null});
+
+    expect(employerNeedsRegistration(auth.user), isTrue);
+  });
+
+  test('finishing sign-up is remembered for the next offline start', () async {
+    final auth = await offlineStartRemembering({'id': 7, 'hiring_as': null});
+    await auth.signupFinished('individual');
+
+    final kept = (await SharedPreferences.getInstance()).getString(
+      'employer_user',
+    );
+    expect(employerNeedsRegistration(jsonDecode(kept!)), isFalse);
+    expect(employerNeedsRegistration(auth.user), isFalse);
+  });
+
+  test('signing out forgets the remembered user', () async {
+    final auth = await offlineStartRemembering({'id': 7, 'hiring_as': null});
+    auth.clearSession();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(
+      (await SharedPreferences.getInstance()).getString('employer_user'),
+      isNull,
+    );
+  });
 }

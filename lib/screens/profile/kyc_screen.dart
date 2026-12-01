@@ -10,7 +10,11 @@ import '../../core/app_scope.dart';
 import '../../core/theme.dart';
 
 class KycScreen extends StatefulWidget {
-  const KycScreen({super.key});
+  const KycScreen({super.key, this.businessType});
+
+  /// The type to start on when nothing is saved yet (sign-up opens this
+  /// before the profile is saved).
+  final String? businessType;
   @override
   State<KycScreen> createState() => _KycScreenState();
 }
@@ -77,6 +81,7 @@ class _KycScreenState extends State<KycScreen> {
       type =
           business['business_type']?.toString() ??
           kyc['business_type']?.toString() ??
+          widget.businessType ??
           (AppScope.of(context).profile.profile?.hiringAs == 'individual'
               ? 'individual'
               : null);

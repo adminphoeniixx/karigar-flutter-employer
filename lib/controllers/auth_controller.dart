@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/api/api_exception.dart';
 import '../models/api_models.dart';
 import '../services/employer_api_service.dart';
@@ -10,6 +15,36 @@ class AuthController extends BaseController {
   bool get authenticated => api.client.isAuthenticated;
   Json? user;
 
+  /// The last user the server described, kept on the phone: a start with no
+  /// (or a slow) internet still knows whether sign-up was finished.
+  static const _userKey = 'employer_user';
+
+  Future<void> _remember() async {
+    final preferences = await SharedPreferences.getInstance();
+    final current = user;
+    if (current == null) {
+      await preferences.remove(_userKey);
+    } else {
+      await preferences.setString(_userKey, jsonEncode(current));
+    }
+  }
+
+  Future<Json?> _remembered() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_userKey);
+      return raw == null ? null : Map<String, dynamic>.from(jsonDecode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sign-up was finished or skipped on this phone.
+  Future<void> signupFinished(String hiringAs) async {
+    if (user == null) return;
+    user = {...user!, 'hiring_as': hiringAs};
+    await _remember();
+  }
+
   Future<bool> sendOtp(String phone) async =>
       await run(() => api.sendOtp(phone)) != null;
 
@@ -20,6 +55,7 @@ class AuthController extends BaseController {
     user = response['user'] is Map
         ? Map<String, dynamic>.from(response['user'])
         : null;
+    await _remember();
     return response;
   });
 
@@ -35,15 +71,19 @@ class AuthController extends BaseController {
       user = response['user'] is Map
           ? Map<String, dynamic>.from(response['user'])
           : null;
+      await _remember();
     } on ApiException catch (exception) {
       if (exception.statusCode == 401) {
         await api.client.setToken(null);
         user = null;
+        await _remember();
         notifyListeners();
         return false;
       }
+      user = await _remembered();
     } catch (_) {
       // Timeout or anything unexpected: keep the session.
+      user = await _remembered();
     }
     notifyListeners();
     return true;
@@ -68,6 +108,7 @@ class AuthController extends BaseController {
   /// account. This deliberately does not call the logout endpoint.
   void clearSession() {
     user = null;
+    unawaited(_remember());
     notifyListeners();
   }
 }

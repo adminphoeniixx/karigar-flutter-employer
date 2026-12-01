@@ -108,13 +108,29 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     'Tiling',
   ];
 
+  /// Nothing is saved before the earlier answers are back on the form (they
+  /// would be overwritten with blanks), nor after sign-up is done.
+  bool _draftReady = false;
+  bool _signupDone = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Leaving the app keeps what is typed on the step in hand too, not only
+    // the steps already passed with Continue.
+    _lifecycle = AppLifecycleListener(
+      onInactive: () => unawaited(_saveDraft()),
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_loadedReference) {
       _loadedReference = true;
       _loadReference();
-      unawaited(_restoreDraft());
+      unawaited(_restoreDraft().whenComplete(() => _draftReady = true));
     }
   }
 
@@ -125,27 +141,30 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'signup_draft_${AppScope.of(context).auth.user?['phone'] ?? ''}';
 
   Future<void> _saveDraft() async {
+    if (!mounted || !_draftReady || _signupDone) return;
+    // Read before the first await: the screen may be gone after it.
+    final key = _draftKey;
+    final answers = jsonEncode({
+      'step': step,
+      'name': nameController.text,
+      'hiring_as': hiringAs,
+      'company': companyController.text,
+      'company_size': companySize,
+      'industry': industry,
+      'industry_other': industryOtherController.text,
+      'hiring_frequency': hiringFrequency,
+      'state': state,
+      'city': city,
+      'area': areaController.text,
+      'address': addressController.text,
+      'lat': selectedLocation?.latitude,
+      'lng': selectedLocation?.longitude,
+      'trades': selectedTrades.toList(),
+      'gstin': gstinController.text,
+      'pan': panController.text,
+    });
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _draftKey,
-      jsonEncode({
-        'step': step,
-        'name': nameController.text,
-        'hiring_as': hiringAs,
-        'company': companyController.text,
-        'company_size': companySize,
-        'industry': industry,
-        'industry_other': industryOtherController.text,
-        'hiring_frequency': hiringFrequency,
-        'state': state,
-        'city': city,
-        'area': areaController.text,
-        'address': addressController.text,
-        'lat': selectedLocation?.latitude,
-        'lng': selectedLocation?.longitude,
-        'trades': selectedTrades.toList(),
-      }),
-    );
+    if (!_signupDone) await prefs.setString(key, answers);
   }
 
   Future<void> _clearDraft() async {
@@ -180,6 +199,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       hiringFrequency = text('hiring_frequency');
       areaController.text = text('area') ?? '';
       addressController.text = text('address') ?? '';
+      gstinController.text = text('gstin') ?? '';
+      panController.text = text('pan') ?? '';
       final lat = draft['lat'], lng = draft['lng'];
       if (lat is num && lng is num) {
         selectedLocation = LatLng(lat.toDouble(), lng.toDouble());
@@ -189,6 +210,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ..addAll((draft['trades'] as List? ?? const []).map((e) => '$e'));
       final saved = draft['step'];
       if (saved is int) step = saved.clamp(0, 4);
+      _applyIndustrySkills();
     });
     final savedState = text('state');
     final savedCity = text('city');
@@ -263,6 +285,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 })
                 .whereType<Map<String, String>>()
                 .toList();
+        _applyIndustrySkills();
         if (frequencies.isNotEmpty) hiringFrequencies = frequencies;
         final remoteHiringAs = List<String>.from(
           (response['hiring_as'] as List? ?? const []).map((e) => '$e'),
@@ -288,6 +311,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } finally {
       if (mounted) setState(() => referenceLoading = false);
     }
+  }
+
+  /// Step 4's skills are those of the picked industry. After a restart the
+  /// saved industry and the reference list arrive in either order, and every
+  /// craft was offered instead.
+  void _applyIndustrySkills() {
+    final picked = industry;
+    if (picked == null) return;
+    final skills = _skillsForIndustry(picked);
+    // Without the reference list yet, nothing is known about this industry.
+    if (skills.isEmpty && hiringSkills.isEmpty) return;
+    availableTrades = [
+      ...skills,
+      ...selectedTrades.where((trade) => !skills.contains(trade)),
+    ];
   }
 
   void _selectIndustry(String value) {
@@ -556,7 +594,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   void _back() {
     if (step > 0) {
       setState(() => step--);
+      unawaited(_saveDraft());
     } else {
+      unawaited(_saveDraft());
       Navigator.maybePop(context);
     }
   }
@@ -709,28 +749,42 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
     // Someone hiring for their own home verifies with a personal and a
     // residence proof: "Verify & Finish" used to finish without either.
-    // "Skip for now" still finishes without them.
+    // "Skip for now" still finishes without them. Nothing is saved on the
+    // server until then, so leaving here brings sign-up back.
     final needsProofs = finish && hiringAs == 'individual';
     setState(() {
       loading = true;
       finishingVerification = finish;
     });
-    var proofsSent = false;
     if (needsProofs) {
-      final sent = await _proofsSent();
+      var sent = await _proofsSent();
       if (!mounted) return;
-      if (sent == null) {
+      if (sent == false) {
+        await _saveDraft();
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const KycScreen(businessType: 'individual'),
+          ),
+        );
+        if (!mounted) return;
+        sent = await _proofsSent();
+        if (!mounted) return;
+        if (sent == false) {
+          setState(() => step = 4);
+          _showSetupErrors(const [
+            'Add your personal proof and residence proof to Verify & Finish, or tap Skip for now.',
+          ]);
+        }
+      }
+      if (sent != true) {
         setState(() {
           loading = false;
           finishingVerification = false;
         });
         return;
       }
-      proofsSent = sent;
     }
-    // Without proofs yet, the answers are saved unfinished first:
-    // Verification reads who is hiring from the profile.
-    final finishNow = finish && (!needsProofs || proofsSent);
     final success = await AppScope.of(context).profile.save({
       'name': nameController.text.trim(),
       'company_name': companyController.text.trim(),
@@ -747,7 +801,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'city': city,
       if (selectedLocation != null) 'latitude': selectedLocation!.latitude,
       if (selectedLocation != null) 'longitude': selectedLocation!.longitude,
-      if (finishNow) 'finish': true,
+      if (finish) 'finish': true,
       'area': areaController.text.trim(),
       'address': addressController.text.trim(),
       if (finish && gstinController.text.trim().isNotEmpty)
@@ -798,24 +852,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
       return;
     }
-    if (needsProofs && !proofsSent) {
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const KycScreen()));
-      if (!mounted) return;
-      final sent = await _proofsSent();
-      if (!mounted) return;
-      if (sent == true) {
-        await _saveAndFinish(finish: true);
-      } else if (sent == false) {
-        setState(() => step = 4);
-        _showSetupErrors(const [
-          'Add your personal proof and residence proof to Verify & Finish, or tap Skip for now.',
-        ]);
-      }
-      return;
-    }
     unawaited(MetaAnalytics.instance.registrationCompleted());
+    _signupDone = true;
+    await AppScope.of(context).auth.signupFinished(hiringAs);
+    if (!mounted) return;
     await _clearDraft();
     if (!mounted) return;
     if (openKyc && !needsProofs) {
@@ -862,6 +902,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _setupErrorTimer?.cancel();
     nameController.dispose();
     companyController.dispose();
@@ -1121,11 +1162,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             const _FieldLabel('State *'),
             _SelectBox(
               hint: state ?? 'Select state',
-              onTap: () => _choose(
-                title: 'Select state',
-                values: states,
-                onSelected: _loadCities,
-              ),
+              onTap: () async {
+                if (states.isEmpty) await _loadReference();
+                if (!mounted) return;
+                await _choose(
+                  title: 'Select state',
+                  values: states,
+                  onSelected: _loadCities,
+                );
+              },
             ),
             const SizedBox(height: 16),
             const _FieldLabel('City / District *'),
