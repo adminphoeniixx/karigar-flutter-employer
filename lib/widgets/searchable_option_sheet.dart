@@ -7,6 +7,7 @@ Future<String?> showSearchableOptionSheet(
   required List<String> values,
   bool citySearch = false,
   String? stateName,
+  bool allowCustom = false,
 }) => showModalBottomSheet<String>(
   context: context,
   isScrollControlled: true,
@@ -16,6 +17,7 @@ Future<String?> showSearchableOptionSheet(
     values: values,
     citySearch: citySearch,
     stateName: stateName,
+    allowCustom: allowCustom,
   ),
 );
 
@@ -25,11 +27,16 @@ class _SearchableOptionSheet extends StatefulWidget {
     required this.values,
     this.citySearch = false,
     this.stateName,
+    this.allowCustom = false,
   });
   final String title;
   final List<String> values;
   final bool citySearch;
   final String? stateName;
+
+  /// Offers what was typed as the answer, for lists that cannot be complete
+  /// (a city's areas).
+  final bool allowCustom;
 
   @override
   State<_SearchableOptionSheet> createState() => _SearchableOptionSheetState();
@@ -53,6 +60,18 @@ class _SearchableOptionSheetState extends State<_SearchableOptionSheet> {
         final byRank = _rank(a, normalized).compareTo(_rank(b, normalized));
         return byRank != 0 ? byRank : order[a]!.compareTo(order[b]!);
       });
+    final typed = query.trim();
+    final offerTyped =
+        widget.allowCustom &&
+        !widget.values.any((value) => value.toLowerCase() == normalized);
+    Widget customTile() => ListTile(
+      leading: const Icon(Icons.add),
+      title: Text(
+        typed.isEmpty ? 'Not in the list? Type it above' : 'Use “$typed”',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      onTap: typed.isEmpty ? null : () => Navigator.pop(context, typed),
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
@@ -86,7 +105,7 @@ class _SearchableOptionSheetState extends State<_SearchableOptionSheet> {
               ),
             ),
             Expanded(
-              child: visible.isEmpty
+              child: visible.isEmpty && !offerTyped
                   ? Center(
                       child: Text(
                         widget.citySearch && query.trim().isNotEmpty
@@ -95,11 +114,14 @@ class _SearchableOptionSheetState extends State<_SearchableOptionSheet> {
                       ),
                     )
                   : ListView.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) => ListTile(
-                        title: _highlight(visible[index], normalized),
-                        onTap: () => Navigator.pop(context, visible[index]),
-                      ),
+                      itemCount: visible.length + (offerTyped ? 1 : 0),
+                      itemBuilder: (context, index) => index == visible.length
+                          ? customTile()
+                          : ListTile(
+                              title: _highlight(visible[index], normalized),
+                              onTap: () =>
+                                  Navigator.pop(context, visible[index]),
+                            ),
                     ),
             ),
           ],

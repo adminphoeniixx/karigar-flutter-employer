@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -42,6 +43,26 @@ class _LocationMapState extends State<LocationMap> {
     _selectedLocation = widget.initialLocation;
     _zoom = widget.initialZoom;
     _hasSelection = widget.hasSelection;
+  }
+
+  /// The parent moved the pin (an area was picked, an address looked up):
+  /// move the map to it. The map used to be rebuilt from scratch for this,
+  /// which locked it again after every tap, so it could never be dragged.
+  @override
+  void didUpdateWidget(covariant LocationMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _hasSelection = widget.hasSelection;
+    if (widget.initialLocation == oldWidget.initialLocation ||
+        widget.initialLocation == _selectedLocation) {
+      return;
+    }
+    // A drag still waiting to be reported is older than this move.
+    _dragReport?.cancel();
+    _selectedLocation = widget.initialLocation;
+    _zoom = !widget.hasSelection
+        ? widget.initialZoom
+        : math.max(_zoom, widget.initialZoom);
+    if (_mapReady) _controller.move(_selectedLocation, _zoom);
   }
 
   @override

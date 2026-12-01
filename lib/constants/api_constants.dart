@@ -1,7 +1,12 @@
 class ApiConstants {
   const ApiConstants._();
 
-  static const baseUrl = 'https://superkarigar.com/api/v1';
+  /// The live server, unless a test build points elsewhere with
+  /// `--dart-define=API_BASE_URL=...`.
+  static const baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://superkarigar.com/api/v1',
+  );
 
   static const otpSend = '/auth/otp/send';
   static const otpVerify = '/auth/otp/verify';
@@ -13,6 +18,10 @@ class ApiConstants {
   static const reference = '/reference';
   static const cities = '/reference/cities';
   static const citiesSearch = '/reference/cities/search';
+  static const areas = '/reference/areas';
+  static const contactEmailSend = '/employer/contact-email/send-code';
+  static const contactEmailVerify = '/employer/contact-email/verify';
+  static const matchingKarigars = '/employer/jobs/matching-karigars';
   static const jobCategories = '/reference/job-categories';
   static const dashboard = '/employer/dashboard';
   static const profile = '/employer/profile';

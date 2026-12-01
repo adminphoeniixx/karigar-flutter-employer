@@ -60,6 +60,13 @@ final draft = EmployerJob.fromJson({
   'city': 'Gurugram',
   'wage_min': 800,
   'vacancies': 2,
+  'area': 'Sadar Bazar',
+  'contact_name': 'Ramesh',
+  'contact_designation': 'Owner',
+  'contact_phone': '9876543210',
+  'contact_company': 'Ramesh Builders',
+  'contact_email': 'hr@ramesh.in',
+  'contact_address': '12 MG Road, Gurugram 122001',
   'contact_mode': 'apply',
   'status': 'draft',
   'is_draft': true,
@@ -99,11 +106,11 @@ void main() {
     await openForm(tester, PostJobScreen(job: draft));
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Step 2 of 4'), findsOneWidget);
+    expect(find.textContaining('STEP 2 OF 4'), findsOneWidget);
 
     await phoneBack(tester);
 
     expect(find.byType(PostJobScreen), findsOneWidget);
-    expect(find.textContaining('Step 1 of 4'), findsOneWidget);
+    expect(find.textContaining('STEP 1 OF 4'), findsOneWidget);
   });
 }

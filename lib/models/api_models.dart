@@ -39,6 +39,7 @@ class EmployerProfile {
     this.phone,
     this.about,
     this.address,
+    this.area,
     this.city,
     this.state,
     this.latitude,
@@ -64,6 +65,7 @@ class EmployerProfile {
     phone: json['phone']?.toString(),
     about: json['about']?.toString(),
     address: json['address']?.toString(),
+    area: json['area']?.toString(),
     city: json['city']?.toString(),
     state: json['state']?.toString(),
     latitude: json['latitude'] == null ? null : asDouble(json['latitude']),
@@ -87,6 +89,7 @@ class EmployerProfile {
       phone,
       about,
       address,
+      area,
       city,
       state,
       logoUrl;
@@ -259,6 +262,16 @@ class EmployerJob {
     this.workerFeePurpose,
     this.hiringUrgency = 'can_wait',
     this.titleLocked = false,
+    this.area,
+    this.incentiveMin,
+    this.workerFeeReceiver,
+    this.workerFeeNote,
+    this.qualifications = const [],
+    this.certifications = const [],
+    this.contactCompany,
+    this.contactEmail,
+    this.contactAddress,
+    this.contactEmailVerified = false,
   });
   factory EmployerJob.fromJson(Json json) => EmployerJob(
     id: asInt(json['id']),
@@ -360,6 +373,18 @@ class EmployerJob {
     workerFeePurpose: json['worker_fee_purpose']?.toString(),
     hiringUrgency: '${json['hiring_urgency'] ?? 'can_wait'}',
     titleLocked: json['title_locked'] == true,
+    area: json['area']?.toString(),
+    incentiveMin: json['incentive_min'] == null
+        ? null
+        : asDouble(json['incentive_min']),
+    workerFeeReceiver: json['worker_fee_receiver']?.toString(),
+    workerFeeNote: json['worker_fee_note']?.toString(),
+    qualifications: asStrings(json['qualifications']),
+    certifications: asStrings(json['certifications']),
+    contactCompany: json['contact_company']?.toString(),
+    contactEmail: json['contact_email']?.toString(),
+    contactAddress: json['contact_address']?.toString(),
+    contactEmailVerified: json['contact_email_verified'] == true,
   );
   final int id, vacancies, experienceMin;
   final int? experienceMax;
@@ -398,6 +423,11 @@ class EmployerJob {
       interviewEnd,
       interviewAddress,
       workerFeePurpose;
+  final String? area, workerFeeReceiver, workerFeeNote;
+  final String? contactCompany, contactEmail, contactAddress;
+  final double? incentiveMin;
+  final bool contactEmailVerified;
+  final List<String> qualifications, certifications;
 }
 
 class WorkerProfile {

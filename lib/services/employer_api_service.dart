@@ -109,6 +109,33 @@ class EmployerApiService {
         .toList();
   }
 
+  /// The localities of one city, each with a pincode and, when mapped, a
+  /// point for the job's map pin.
+  Future<List<Json>> areas(String state, String city) async {
+    final response = await client.get(
+      ApiConstants.areas,
+      query: {'state': state, 'city': city},
+    );
+    return (response['areas'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Json.from(item))
+        .toList();
+  }
+
+  /// Sends the code that proves a job's contact email. `verified: true` in
+  /// the answer means it was proved before and no code is needed.
+  Future<Json> sendContactEmailCode(String email) =>
+      client.post(ApiConstants.contactEmailSend, body: {'email': email});
+
+  Future<Json> verifyContactEmail(String email, String code) => client.post(
+    ApiConstants.contactEmailVerify,
+    body: {'email': email, 'code': code},
+  );
+
+  /// Karigars who fit the job as the form stands.
+  Future<Json> matchingKarigars(Json job) =>
+      client.get(ApiConstants.matchingKarigars, query: job);
+
   Future<List<String>> jobCategories() async => asStrings(
     (await client.get(ApiConstants.jobCategories))['job_categories'],
   );

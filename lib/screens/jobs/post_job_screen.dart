@@ -15,9 +15,12 @@ import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 
 import 'package:employer_kariger_app/core/app_scope.dart';
+import 'package:employer_kariger_app/core/area_pin.dart';
 import 'package:employer_kariger_app/core/theme.dart';
 import 'package:employer_kariger_app/widgets/location_map.dart';
 import 'package:employer_kariger_app/widgets/searchable_option_sheet.dart';
+import 'package:employer_kariger_app/widgets/shift_editors.dart';
+import 'package:employer_kariger_app/widgets/contact_email_field.dart';
 import 'package:employer_kariger_app/widgets/common.dart';
 
 class PostJobScreen extends StatefulWidget {
@@ -29,6 +32,52 @@ class PostJobScreen extends StatefulWidget {
 
 /// Tells the jobs list to open Drafts while the server safety check is queued.
 enum JobPostResult { checking }
+
+/// Keys the server knows, with the labels the form shows.
+const _feePurposes = {
+  'uniform': 'Uniform / T-shirt / bag',
+  'tools': 'Tools / kit',
+  'security_deposit': 'Security deposit',
+  'training': 'Training fee',
+  'exam': 'Exam fee',
+  'documentation': 'Documentation',
+  'other': 'Other',
+};
+const _feeReceivers = {
+  'employer': 'Employer / Company',
+  'contractor': 'Contractor / Agent',
+  'consultancy': 'Consultancy',
+  'other': 'Other',
+};
+const _joinChoices = {
+  'asap': 'As soon as possible',
+  'soon': 'Within 1–2 weeks',
+  'can_wait': 'No hurry, can wait',
+};
+const _assetKeys = {
+  'Aadhaar card': 'aadhaar',
+  'PAN card': 'pan',
+  'Bank account': 'bank_account',
+  'Smartphone': 'smartphone',
+  'Bike': 'bike',
+  'Driving licence': 'driving_licence',
+  'Own tools': 'own_tools',
+  'ITI / training certificate': 'certificate',
+};
+const _weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// "mon" from the server as the form's "Mon".
+String _dayLabel(String value) => _weekDays.firstWhere(
+  (day) => day.toLowerCase() == value.toLowerCase(),
+  orElse: () => value,
+);
+
+String _assetLabel(String value) => _assetKeys.entries
+    .firstWhere(
+      (entry) => entry.value == value,
+      orElse: () => MapEntry(value, value),
+    )
+    .key;
 
 class _PostJobScreenState extends State<PostJobScreen> {
   /// Numbered steps joined by a line, then "Step 2 of 4 · Karigar profile".
@@ -162,29 +211,47 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              // How far along: a small ring that fills a quarter per step.
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CircularProgressIndicator(
-                      value: (_step + 1) / 4,
-                      strokeWidth: 4,
-                      backgroundColor: const Color(0x33FFFFFF),
-                      color: Colors.white,
+              // How much is filled in: nothing on a blank form.
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  titleController,
+                  areaController,
+                  wageMinController,
+                  descriptionController,
+                  contactNameController,
+                  contactDesignationController,
+                  contactPhoneController,
+                  contactCompanyController,
+                  contactEmailController,
+                  contactAddressController,
+                ]),
+                builder: (context, _) {
+                  final percent = _filledPercent;
+                  return SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        CircularProgressIndicator(
+                          value: percent / 100,
+                          strokeWidth: 4,
+                          backgroundColor: const Color(0x33FFFFFF),
+                          color: Colors.white,
+                          semanticsLabel: 'Details filled',
+                        ),
+                        Text(
+                          '$percent%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${((_step + 1) * 25)}%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
             ],
           ),
@@ -198,6 +265,33 @@ class _PostJobScreenState extends State<PostJobScreen> {
       ),
     );
   }
+
+  /// The share of the details every job needs that are filled in. What the
+  /// app fills by itself (one opening, shift hours, the account's number)
+  /// does not count, so a blank form reads 0%.
+  int get _filledPercent {
+    bool has(TextEditingController c) => c.text.trim().isNotEmpty;
+    final filled = [
+      has(titleController),
+      category != null || _otherCategorySelected,
+      state != null,
+      city != null,
+      has(areaController),
+      has(wageMinController),
+      has(descriptionController),
+      has(contactNameController),
+      has(contactDesignationController),
+      has(contactNameController) && has(contactPhoneController),
+      has(contactCompanyController),
+      _emailVerified,
+      has(contactAddressController),
+    ];
+    return (filled.where((done) => done).length * 100 / filled.length).round();
+  }
+
+  bool get _emailVerified =>
+      _verifiedEmail != null &&
+      contactEmailController.text.trim().toLowerCase() == _verifiedEmail;
 
   Widget _wizardCard({required Widget child}) => SizedBox(
     width: double.infinity,
@@ -399,6 +493,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         onTap: state == null
                             ? null
                             : () => _choose('Select city', cities, (v) {
+                                if (v != city) _clearArea();
                                 setState(() {
                                   city = v;
                                   selectedLocation = null;
@@ -414,9 +509,22 @@ class _PostJobScreenState extends State<PostJobScreen> {
               ],
             ),
             const SizedBox(height: 14),
+            const _Label('Area / locality', required: true),
+            _Select(
+              areaController.text.isNotEmpty
+                  ? areaController.text
+                  : city == null
+                  ? 'Pick city first'
+                  : _areasLoading
+                  ? 'Loading areas…'
+                  : 'Select area',
+              onTap: city == null || _areasLoading ? null : _chooseArea,
+              errorText: _fieldErrors['area'],
+            ),
+            const SizedBox(height: 14),
             const _Label('Address'),
             _Input(
-              hint: 'Shop / building, street, area',
+              hint: 'Shop / building, street, landmark',
               controller: addressController,
               onChanged: _schedulePinFromAddress,
               onSubmitted: (_) {
@@ -432,9 +540,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
             SizedBox(
               height: 220,
               child: LocationMap(
-                key: ValueKey(
-                  '$state/$city/${selectedLocation?.latitude}/${selectedLocation?.longitude}',
-                ),
                 initialLocation:
                     selectedLocation ?? const LatLng(22.5937, 78.9629),
                 initialZoom: selectedLocation == null ? 4 : 14,
@@ -510,26 +615,46 @@ class _PostJobScreenState extends State<PostJobScreen> {
             ),
             if (givesIncentive)
               Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Divider(height: 24),
+                  const _Label('Bonus amount a month (₹)', required: true),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: _Input(
-                          hint: '₹ Up to / month',
+                          hint: 'Minimum',
+                          controller: incentiveMinController,
+                          number: true,
+                          errorText: _fieldErrors['incentiveMin'],
+                          onChanged: (_) => _clearError('incentiveMin'),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(10, 16, 10, 0),
+                        child: Text(
+                          'to',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                      ),
+                      Expanded(
+                        child: _Input(
+                          hint: 'Maximum',
                           controller: incentiveMaxController,
                           number: true,
                           errorText: _fieldErrors['incentive'],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _Input(
-                          hint: 'For, e.g. Overtime',
-                          controller: incentiveTypeController,
+                          onChanged: (_) => _clearError('incentive'),
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  const _Label('What is the bonus for?'),
+                  _Input(
+                    hint: 'e.g. Overtime',
+                    controller: incentiveTypeController,
+                    onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 8),
                   _singleChips(
@@ -541,8 +666,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       'Commission',
                     ],
                     incentiveTypeController.text,
-                    (value) =>
-                        setState(() => incentiveTypeController.text = value),
+                    // A second tap takes the tag off again.
+                    (value) => setState(
+                      () => incentiveTypeController.text =
+                          incentiveTypeController.text == value ? '' : value,
+                    ),
                   ),
                 ],
               ),
@@ -679,9 +807,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
             color: AppColors.greenBg,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Text(
-            '✨ Filled in with what most craft jobs ask. Change anything that doesn’t fit.',
-            style: TextStyle(color: AppColors.green),
+          child: Text(
+            '✨ Filled in with what most $_jobNoun ask. Change anything that doesn’t fit.',
+            style: const TextStyle(color: AppColors.green),
           ),
         ),
       const SizedBox(height: 14),
@@ -712,12 +840,15 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
               ],
             ),
-            if (experienceLevel == 'experienced')
+            if (experienceLevel == 'experienced') ...[
+              const SizedBox(height: 14),
+              const _Label('Years of experience'),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: _Input(
-                      hint: 'Min years',
+                      hint: 'Minimum',
                       controller: experienceController,
                       number: true,
                       errorText: _fieldErrors['experienceMin'],
@@ -726,7 +857,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _Input(
-                      hint: 'Max years',
+                      hint: 'Maximum',
                       controller: experienceMaxController,
                       number: true,
                       errorText: _fieldErrors['experienceMax'],
@@ -734,6 +865,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   ),
                 ],
               ),
+            ],
             const SizedBox(height: 14),
             const _Label('Who can apply'),
             Wrap(
@@ -782,7 +914,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
               ],
             ),
-            const _Hint('Most craft jobs need only Basic.'),
+            _Hint('Most $_jobNoun need only Basic.'),
           ],
         ),
       ),
@@ -805,7 +937,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
             _feeChoice(
               selected: reach == 'nearby',
               title: 'Nearby',
-              detail: 'Karigars living close to the work. You set the range.',
+              detail: areaController.text.isEmpty
+                  ? 'Karigars living close to the work. You set the range.'
+                  : 'Karigars living close to ${areaController.text}. You set the range.',
               onTap: () => setState(() => reach = 'nearby'),
             ),
             const SizedBox(height: 10),
@@ -820,8 +954,15 @@ class _PostJobScreenState extends State<PostJobScreen> {
               Row(
                 children: [
                   const Text('Range'),
-                  const Spacer(),
-                  Text('within $reachKm km'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      areaController.text.isEmpty
+                          ? 'within $reachKm km'
+                          : 'within $reachKm km of ${areaController.text}',
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
                 ],
               ),
               Slider(
@@ -894,9 +1035,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
               ),
             ],
             const SizedBox(height: 12),
-            Text(
-              'Karigars from other cities who will move to ${city ?? 'this city'}?',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+            const Text(
+              'Can candidates from other cities or states also apply if they are willing to relocate to the job location?',
+              style: TextStyle(fontWeight: FontWeight.w700, height: 1.35),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -949,6 +1090,57 @@ class _PostJobScreenState extends State<PostJobScreen> {
           children: [
             const Row(
               children: [
+                _HeadingIcon(LucideIcons.graduationCap),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Qualification',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text('(optional)', style: TextStyle(color: AppColors.muted)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _chipsWithCustom(qualificationOptions, selectedQualifications),
+            const SizedBox(height: 10),
+            _addOwnFilter(
+              hint: 'Add another qualification',
+              controller: customQualificationController,
+              selected: selectedQualifications,
+            ),
+            const Divider(height: 30),
+            const Row(
+              children: [
+                _HeadingIcon(LucideIcons.badgeCheck),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Certification',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text('(optional)', style: TextStyle(color: AppColors.muted)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _chipsWithCustom(certificationOptions, selectedCertifications),
+            const SizedBox(height: 10),
+            _addOwnFilter(
+              hint: 'Add a certificate or licence',
+              controller: customCertificationController,
+              selected: selectedCertifications,
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      _wizardCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
                 _HeadingIcon(LucideIcons.listFilter),
                 SizedBox(width: 10),
                 Text(
@@ -970,17 +1162,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
               runSpacing: 8,
               children: [
                 _filterToggle(
-                  _showAgeFilter ? '✓ Age' : '+ Age',
+                  _showAgeFilter ? 'Age' : '+ Age',
                   _showAgeFilter,
                   _toggleAgeFilter,
                 ),
                 _filterToggle(
-                  _showLanguagesFilter ? '✓ Languages' : '+ Languages',
+                  _showLanguagesFilter ? 'Languages' : '+ Languages',
                   _showLanguagesFilter,
                   _toggleLanguageFilter,
                 ),
                 _filterToggle(
-                  _showAssetsFilter ? '✓ Must have' : '+ Must have',
+                  _showAssetsFilter ? 'Must have' : '+ Must have',
                   _showAssetsFilter,
                   _toggleAssetsFilter,
                 ),
@@ -1130,43 +1322,41 @@ class _PostJobScreenState extends State<PostJobScreen> {
   ) {
     final entered = value.trim();
     if (entered.isEmpty) return;
-    final isLanguage = identical(controller, customLanguageController);
-    final defaults = isLanguage
-        ? const [
-            'Hindi',
-            'English',
-            'Tamil',
-            'Telugu',
-            'Kannada',
-            'Malayalam',
-            'Marathi',
-            'Bengali',
-            'Gujarati',
-            'Punjabi',
-            'Odia',
-            'Urdu',
-          ]
-        : const [
-            'Aadhaar card',
-            'PAN card',
-            'Bank account',
-            'Smartphone',
-            'Bike',
-            'Driving licence',
-            'Own tools',
-            'ITI / training certificate',
-          ];
+    final List<String> defaults;
+    final int maxLength, maxItems;
+    final String what;
+    if (identical(controller, customLanguageController)) {
+      (maxLength, maxItems, what) = (30, 15, 'languages');
+      defaults = const [
+        'Hindi',
+        'English',
+        'Tamil',
+        'Telugu',
+        'Kannada',
+        'Malayalam',
+        'Marathi',
+        'Bengali',
+        'Gujarati',
+        'Punjabi',
+        'Odia',
+        'Urdu',
+      ];
+    } else if (identical(controller, customQualificationController)) {
+      (maxLength, maxItems, what) = (60, 10, 'qualifications');
+      defaults = qualificationOptions;
+    } else if (identical(controller, customCertificationController)) {
+      (maxLength, maxItems, what) = (60, 10, 'certificates');
+      defaults = certificationOptions;
+    } else {
+      (maxLength, maxItems, what) = (40, 15, 'requirements');
+      defaults = _assetKeys.keys.toList();
+    }
     final normalized = defaults.firstWhere(
       (item) => item.toLowerCase() == entered.toLowerCase(),
       orElse: () => entered,
     );
-    final maxLength = isLanguage ? 30 : 40;
-    if (normalized.length > maxLength || selected.length >= 15) {
-      _message(
-        isLanguage
-            ? 'Add up to 15 languages, with 30 characters each.'
-            : 'Add up to 15 requirements, with 40 characters each.',
-      );
+    if (normalized.length > maxLength || selected.length >= maxItems) {
+      _message('Add up to $maxItems $what, with $maxLength characters each.');
       return;
     }
     setState(() {
@@ -1268,18 +1458,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     if (date != null && mounted) setState(() => expiresAt = date);
   }
 
-  String _assetBodyValue(String asset) =>
-      const {
-        'Aadhaar card': 'aadhaar',
-        'PAN card': 'pan',
-        'Bank account': 'bank_account',
-        'Smartphone': 'smartphone',
-        'Bike': 'bike',
-        'Driving licence': 'driving_licence',
-        'Own tools': 'own_tools',
-        'ITI / training certificate': 'iti_training_certificate',
-      }[asset] ??
-      asset;
+  String _assetBodyValue(String asset) => _assetKeys[asset] ?? asset;
 
   Future<void> _pickInterviewTime({required bool start}) async {
     final current = _parseTime(
@@ -1338,7 +1517,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   Widget _feeChoice({
     required bool selected,
     required String title,
-    required String detail,
+    String detail = '',
     required VoidCallback onTap,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
@@ -1375,14 +1554,16 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    detail,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      height: 1.35,
+                  if (detail.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      detail,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        height: 1.35,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -1438,6 +1619,43 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ],
               ),
             ],
+            if (shift == 'Rotational')
+              RotationalShiftEditor(
+                times: [
+                  for (final timing in rotationalTimings)
+                    (_parseTime(timing.start), _parseTime(timing.end)),
+                ],
+                maxShifts: maxShiftTimings,
+                onPick: (index, start) =>
+                    _pickRotationalTime(index, start: start),
+                onAdd: () =>
+                    setState(() => rotationalTimings.add(_ShiftTiming('', ''))),
+                onRemove: (index) =>
+                    setState(() => rotationalTimings.removeAt(index)),
+                errorText: _fieldErrors['rotation'],
+              ),
+            if (shift == 'Flexible') ...[
+              const SizedBox(height: 14),
+              FlexibleShiftEditor(
+                hoursController: workHoursController,
+                period: workHoursPeriod,
+                onPeriodChanged: (value) => setState(() {
+                  workHoursPeriod = value;
+                  _fieldErrors.remove('workHours');
+                }),
+                addCoreHours: addCoreHours,
+                onCoreChanged: (value) => setState(() {
+                  addCoreHours = value;
+                  _fieldErrors.remove('coreHours');
+                }),
+                coreStart: coreStartTime,
+                coreEnd: coreEndTime,
+                onPickCore: (start) => _pickCoreTime(start: start),
+                hoursError: _fieldErrors['workHours'],
+                // Shown as soon as the core window outgrows the hours.
+                coreError: _coreHoursError ?? _fieldErrors['coreHours'],
+              ),
+            ],
             const SizedBox(height: 14),
             const _Label('Working days'),
             _dayChips(workDays),
@@ -1456,9 +1674,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
               children: [
                 _HeadingIcon(LucideIcons.house),
                 SizedBox(width: 10),
-                Text(
-                  'Where will the karigar work?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    'Where will the karigar work?',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
@@ -1489,6 +1709,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             const SizedBox(height: 12),
             const _Label('Interview days'),
             _dayChips(interviewDays),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -1550,12 +1771,19 @@ class _PostJobScreenState extends State<PostJobScreen> {
             _addPerkField(),
             const SizedBox(height: 18),
             const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _HeadingIcon(LucideIcons.walletCards),
                 SizedBox(width: 10),
-                Text(
-                  'Does the karigar pay anything?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    'Does the Karigar need to pay any fee or deposit to join?',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1578,30 +1806,59 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Divider(height: 24),
+                  const _Label('Fee or deposit amount', required: true),
                   _Input(
                     hint: '₹ Fee amount',
                     controller: workerFeeAmountController,
                     number: true,
                     errorText: _fieldErrors['fee'],
+                    onChanged: (_) => _clearError('fee'),
                   ),
-                  const SizedBox(height: 10),
-                  const _Label('What is it for?'),
+                  const SizedBox(height: 14),
+                  const _Label('Why is this fee or deposit required?'),
                   _singleChips(
-                    const [
-                      'Uniform / T-shirt / bag',
-                      'Tools / kit',
-                      'Security deposit',
-                      'Training fee',
-                      'Exam fee',
-                      'Documentation',
-                      'Other',
-                    ],
-                    workerFeePurposeController.text,
-                    (value) => setState(
-                      () => workerFeePurposeController.text =
-                          workerFeePurposeController.text == value ? '' : value,
-                    ),
+                    _feePurposes.values.toList(),
+                    _feePurposes[workerFeePurposeController.text] ?? '',
+                    (label) {
+                      final key = _feePurposes.entries
+                          .firstWhere((entry) => entry.value == label)
+                          .key;
+                      setState(() {
+                        workerFeePurposeController.text =
+                            workerFeePurposeController.text == key ? '' : key;
+                        _fieldErrors.remove('feeNote');
+                      });
+                    },
                   ),
+                  if (workerFeePurposeController.text == 'other') ...[
+                    const SizedBox(height: 12),
+                    const _Label('Explain the reason', required: true),
+                    _Input(
+                      hint: 'Why does the karigar have to pay this?',
+                      controller: feeNoteController,
+                      lines: 3,
+                      maxLength: 255,
+                      errorText: _fieldErrors['feeNote'],
+                      onChanged: (_) => _clearError('feeNote'),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  const _Label(
+                    'Who will receive the fee or deposit?',
+                    required: true,
+                  ),
+                  _singleChips(
+                    _feeReceivers.values.toList(),
+                    _feeReceivers[feeReceiver] ?? '',
+                    (label) => setState(() {
+                      feeReceiver = _feeReceivers.entries
+                          .firstWhere((entry) => entry.value == label)
+                          .key;
+                      _fieldErrors.remove('feeReceiver');
+                    }),
+                  ),
+                  if (_fieldErrors['feeReceiver'] != null)
+                    _InlineFieldError(_fieldErrors['feeReceiver']!),
                 ],
               ),
           ],
@@ -1653,12 +1910,62 @@ class _PostJobScreenState extends State<PostJobScreen> {
     return days.isEmpty ? 'Not selected' : days.join(', ');
   }
 
-  String _experienceText() => switch (experienceLevel) {
-    'freshers' => 'Freshers welcome',
-    'experienced' =>
-      '${experienceController.text.trim().isEmpty ? 1 : experienceController.text.trim()}+ years',
-    _ => 'Anyone',
-  };
+  String _experienceText() {
+    if (experienceLevel == 'freshers') return 'Freshers welcome';
+    if (experienceLevel != 'experienced') return 'Anyone';
+    final min = experienceController.text.trim();
+    final max = experienceMaxController.text.trim();
+    if (max.isEmpty) return '${min.isEmpty ? 1 : min}+ years';
+    return '${min.isEmpty ? 0 : min}–$max years';
+  }
+
+  String _timeText(String value) =>
+      _parseTime(value)?.format(context) ?? 'Not set';
+
+  /// The hours of whichever shift is picked.
+  String _shiftText() {
+    switch (shift) {
+      case 'Rotational':
+        return [
+          'Rotational shift',
+          for (var i = 0; i < rotationalTimings.length; i++)
+            if (rotationalTimings[i].start.isNotEmpty ||
+                rotationalTimings[i].end.isNotEmpty)
+              '${i + 1}. ${_timeText(rotationalTimings[i].start)} – ${_timeText(rotationalTimings[i].end)}',
+        ].join('\n');
+      case 'Flexible':
+        final hours = workHoursController.text.trim();
+        return [
+          'Flexible shift',
+          if (hours.isNotEmpty) '$hours hrs a $workHoursPeriod',
+          if (addCoreHours && coreStartTime != null && coreEndTime != null)
+            'Core time ${coreStartTime!.format(context)} – ${coreEndTime!.format(context)}',
+        ].join('\n');
+      default:
+        return shiftStartController.text.isEmpty
+            ? '$shift shift'
+            : '$shift shift\n${_timeText(shiftStartController.text)} – ${_timeText(shiftEndController.text)}';
+    }
+  }
+
+  String _bonusText() {
+    final min = incentiveMinController.text.trim();
+    final max = incentiveMaxController.text.trim();
+    final amount = max.isEmpty
+        ? 'Amount not set'
+        : min.isEmpty
+        ? 'Up to ${_rupees(max)} a month'
+        : '${_rupees(min)} – ${_rupees(max)} a month';
+    final type = incentiveTypeController.text.trim();
+    return type.isEmpty ? amount : '$amount\n$type';
+  }
+
+  String _ageText() {
+    final min = ageMinController.text.trim();
+    final max = ageMaxController.text.trim();
+    if (min.isNotEmpty && max.isNotEmpty) return '$min–$max years';
+    return min.isNotEmpty ? '$min+ years' : 'Up to $max years';
+  }
 
   void _editStep(int step) => setState(() => _step = step);
 
@@ -1780,102 +2087,145 @@ class _PostJobScreenState extends State<PostJobScreen> {
     );
   }
 
-  Widget _matchPreview() {
-    final craft = category ?? 'this craft';
-    final localCity = city ?? 'your city';
-    const people = [
-      ('VY', 'Vimla Y.', '25 yrs exp', 'Sanganer'),
-      ('RS', 'Rekha S.', '6 yrs exp', 'Malviya Nagar'),
-      ('MA', 'Mohd. Arif', '9 yrs exp', 'Ramganj'),
-      ('SD', 'Sunita D.', 'Fresher', 'Jhotwara'),
-    ];
-    return _wizardCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              _HeadingIcon(LucideIcons.userRoundCheck),
-              SizedBox(width: 10),
-              Text(
+  Widget _matchPreview() => _wizardCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            _HeadingIcon(LucideIcons.userRoundCheck),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
                 'Karigars ready for this job',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_matchesLoading)
+          const LinearProgressIndicator()
+        else ...[
+          ..._matches.map(_matchRow),
+          const SizedBox(height: 8),
+          Text(
+            _matches.isEmpty
+                ? 'Karigars who fit see your job in their feed and get its alert once it is live.'
+                : 'These karigars get your job in their feed and alerts once it is live.',
+            style: const TextStyle(color: AppColors.muted, height: 1.35),
           ),
-          const SizedBox(height: 14),
-          Text.rich(
-            TextSpan(
-              text: '12 ',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              children: [
-                TextSpan(
-                  text: 'karigars match, in $localCity.',
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
+        ],
+      ],
+    ),
+  );
+
+  Widget _matchRow(Json karigar) {
+    final name = '${karigar['name'] ?? 'Karigar'}';
+    final years = karigar['experience_years'];
+    final skills = (karigar['skills'] as List? ?? const []).take(2).join(', ');
+    final detail = [
+      if (years is num) years == 0 ? 'Fresher' : '$years yrs exp',
+      if (skills.isNotEmpty) skills,
+    ].join(' · ');
+    final place = [
+      '${karigar['distance_label'] ?? ''}',
+      '${karigar['location_label'] ?? ''}',
+    ].where((part) => part.isNotEmpty).join(' · ');
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: context.brandTint,
+            child: Text(
+              initials,
+              style: TextStyle(
+                color: context.accentText(AppColors.primary),
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          ...people.map(
-            (person) => Container(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.line2)),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: AppColors.brand100,
-                    child: Text(
-                      person.$1,
-                      style: const TextStyle(
-                        color: AppColors.brandDark,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          person.$2,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          '${person.$3} · $craft',
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
-                      ],
-                    ),
-                  ),
+                ),
+                if (detail.isNotEmpty)
+                  Text(detail, style: const TextStyle(color: AppColors.muted)),
+                if (place.isNotEmpty)
                   Text(
-                    person.$4,
+                    place,
                     style: const TextStyle(
                       color: AppColors.muted,
                       fontSize: 12,
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'These karigars get your job in their feed and alerts once it is live.',
-            style: TextStyle(color: AppColors.muted, height: 1.35),
           ),
         ],
       ),
     );
+  }
+
+  /// Asked each time the preview opens; a job that says too little, or a
+  /// failed request, shows the card without names.
+  Future<void> _loadMatches() async {
+    final query = <String, dynamic>{
+      'category': ?category,
+      'skills': selectedSkills.toList(),
+      'latitude': ?selectedLocation?.latitude,
+      'longitude': ?selectedLocation?.longitude,
+      'city': ?city,
+      'reach': reach,
+      if (reach == 'nearby') 'reach_km': reachKm,
+      if (reach == 'city') 'reach_city': ?reachCity,
+      if (reach == 'city') 'reach_state': ?reachState,
+      'gender': ?gender,
+      'experience_level': switch (experienceLevel) {
+        'freshers' => 'fresher',
+        'experienced' => 'experienced',
+        _ => 'any',
+      },
+      if (experienceLevel == 'experienced')
+        'experience_min': ?int.tryParse(experienceController.text.trim()),
+    };
+    setState(() => _matchesLoading = true);
+    try {
+      final response = await AppScope.of(context).api.matchingKarigars(query);
+      if (!mounted) return;
+      setState(
+        () => _matches = (response['karigars'] as List? ?? const [])
+            .whereType<Map>()
+            .map((item) => Json.from(item))
+            .toList(),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _matches = const []);
+    } finally {
+      if (mounted) setState(() => _matchesLoading = false);
+    }
   }
 
   Widget _stepFourContent() => Column(
@@ -1908,7 +2258,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 style: const TextStyle(color: AppColors.muted),
               ),
             Text(
-              [city, state].whereType<String>().join(', '),
+              [
+                if (areaController.text.isNotEmpty) areaController.text,
+                ?city,
+                ?state,
+              ].join(', '),
               style: const TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 12),
@@ -1933,6 +2287,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
         title: 'Work & pay',
         step: 0,
         rows: [
+          _previewRow(
+            'Job title',
+            titleController.text.trim().isEmpty
+                ? 'Not set'
+                : titleController.text.trim(),
+          ),
           // "Other (not in the list)" sends no category; the preview card
           // above already says "Other", so did this row.
           _previewRow(
@@ -1943,18 +2303,24 @@ class _PostJobScreenState extends State<PostJobScreen> {
             'Openings',
             openingsController.text.isEmpty ? '1' : openingsController.text,
           ),
+          _previewRow('State', state ?? 'Not selected'),
+          _previewRow('City', city ?? 'Not selected'),
           _previewRow(
-            'Address',
-            [city, state].whereType<String>().join(', ').isEmpty
-                ? 'Not selected'
-                : [city, state].whereType<String>().join(', '),
+            'Area',
+            areaController.text.isEmpty ? 'Not selected' : areaController.text,
           ),
+          if (addressController.text.trim().isNotEmpty)
+            _previewRow('Address', addressController.text.trim()),
+          _previewRow('Map pin', selectedLocation == null ? 'Not set' : 'Set'),
           _previewRow(
             'Pay',
             wageMinController.text.isEmpty
                 ? 'Not shown'
-                : '${_rupees(wageMinController.text)}${wageMaxController.text.isEmpty ? '' : ' – ${_rupees(wageMaxController.text)}'}',
+                : '${_rupees(wageMinController.text)}${wageMaxController.text.isEmpty ? '' : ' – ${_rupees(wageMaxController.text)}'} a month',
           ),
+          _previewRow('Bonus', givesIncentive ? _bonusText() : 'No'),
+          if (otherRequirementsController.text.trim().isNotEmpty)
+            _previewRow('Note', otherRequirementsController.text.trim()),
         ],
       ),
       const SizedBox(height: 14),
@@ -1978,17 +2344,26 @@ class _PostJobScreenState extends State<PostJobScreen> {
           _previewRow(
             'Karigars from',
             reach == 'nearby'
-                ? 'Within $reachKm km'
+                ? 'Within $reachKm km${areaController.text.isEmpty ? '' : ' of ${areaController.text}'}'
                 : 'Anywhere in ${reachCity ?? city ?? 'your city'}',
           ),
           _previewRow(
-            'Other cities',
-            relocationAllowed ? 'Yes, allow' : 'No, local only',
+            'Relocating',
+            relocationAllowed ? 'Can apply' : 'Local only',
           ),
           if (selectedSkills.isNotEmpty)
             _previewRow('Skills', selectedSkills.join(', ')),
+          if (selectedQualifications.isNotEmpty)
+            _previewRow('Qualification', selectedQualifications.join(', ')),
+          if (selectedCertifications.isNotEmpty)
+            _previewRow('Certification', selectedCertifications.join(', ')),
+          if (ageMinController.text.trim().isNotEmpty ||
+              ageMaxController.text.trim().isNotEmpty)
+            _previewRow('Age', _ageText()),
           if (selectedLanguages.isNotEmpty)
             _previewRow('Languages', selectedLanguages.join(', ')),
+          if (selectedAssets.isNotEmpty)
+            _previewRow('Must have', selectedAssets.join(', ')),
         ],
       ),
       const SizedBox(height: 14),
@@ -1996,10 +2371,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         title: 'Shift & interview',
         step: 2,
         rows: [
-          _previewRow(
-            'Shift',
-            '$shift shift${shiftStartController.text.isEmpty ? '' : ' · ${shiftStartController.text} – ${shiftEndController.text}'}',
-          ),
+          _previewRow('Shift', _shiftText()),
           _previewRow('Working days', _daysText(workDays)),
           _previewRow(
             'Work place',
@@ -2011,24 +2383,39 @@ class _PostJobScreenState extends State<PostJobScreen> {
           ),
           _previewRow(
             'Interview',
-            '${_daysText(interviewDays)}${interviewStartController.text.isEmpty ? '' : ' · ${interviewStartController.text} – ${interviewEndController.text}'}',
+            '${_daysText(interviewDays)}${interviewStartController.text.isEmpty ? '' : '\n${_timeText(interviewStartController.text)} – ${_timeText(interviewEndController.text)}'}',
           ),
-          _previewRow(
-            'Interview at',
-            _interviewAtWork ? 'The work address' : 'Another address',
-          ),
+          if (workMode != 'remote')
+            _previewRow(
+              'Interview at',
+              _interviewAtWork || interviewAddressController.text.trim().isEmpty
+                  ? 'The work address'
+                  : interviewAddressController.text.trim(),
+            ),
+          if (selectedPerks.isNotEmpty)
+            _previewRow('Perks', selectedPerks.join(', ')),
           _previewRow(
             'Fee from karigar',
-            requiresWorkerFee
-                ? '₹${workerFeeAmountController.text.trim().isEmpty ? 'Not set' : workerFeeAmountController.text.trim()}'
-                : 'No fee — free to join',
+            !requiresWorkerFee
+                ? 'No fee — free to join'
+                : workerFeeAmountController.text.trim().isEmpty
+                ? 'Amount not set'
+                : _rupees(workerFeeAmountController.text),
           ),
+          if (requiresWorkerFee &&
+              _feePurposes[workerFeePurposeController.text] != null)
+            _previewRow(
+              'Fee reason',
+              workerFeePurposeController.text == 'other'
+                  ? feeNoteController.text.trim()
+                  : _feePurposes[workerFeePurposeController.text]!,
+            ),
+          if (requiresWorkerFee && _feeReceivers[feeReceiver] != null)
+            _previewRow('Fee paid to', _feeReceivers[feeReceiver]!),
           if (descriptionController.text.trim().isNotEmpty)
             _previewRow('Description', descriptionController.text.trim()),
         ],
       ),
-      const SizedBox(height: 14),
-      _matchPreview(),
       const SizedBox(height: 14),
       _wizardCard(
         child: Column(
@@ -2038,9 +2425,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
               children: [
                 _HeadingIcon(LucideIcons.phone),
                 SizedBox(width: 10),
-                Text(
-                  'How should karigars reach you?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    'How should karigars reach you?',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
@@ -2078,42 +2467,85 @@ class _PostJobScreenState extends State<PostJobScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            const _Label('Name (optional)'),
+            const _Label('Name', required: true),
             _Input(
               hint: 'e.g. Ramesh Kumar',
               controller: contactNameController,
+              errorText: _fieldErrors['contactName'],
+              onChanged: (_) => _clearError('contactName'),
             ),
             const SizedBox(height: 12),
-            _Label(
-              contact == 'Apply in the app'
-                  ? 'Designation (optional)'
-                  : 'Designation',
-              required: contact != 'Apply in the app',
-            ),
+            const _Label('Designation', required: true),
             _Input(
               hint: 'e.g. Supervisor',
               controller: contactDesignationController,
               errorText: _fieldErrors['designation'],
+              onChanged: (_) =>
+                  setState(() => _fieldErrors.remove('designation')),
             ),
             const SizedBox(height: 8),
             _singleChips(
               const ['Owner', 'Manager', 'Supervisor', 'HR'],
               contactDesignationController.text,
-              (value) =>
-                  setState(() => contactDesignationController.text = value),
+              (value) => setState(() {
+                contactDesignationController.text = value;
+                _fieldErrors.remove('designation');
+              }),
             ),
-            if (contact != 'Apply in the app') ...[
-              const SizedBox(height: 12),
-              const _Label('Number karigars will call', required: true),
-              _Input(
-                hint: '98765 43210',
-                controller: contactPhoneController,
-                number: true,
-                maxLength: 10,
-                errorText: _fieldErrors['phone'],
+            const SizedBox(height: 12),
+            _Label(
+              contact == 'Apply in the app'
+                  ? 'Contact number'
+                  : 'Number karigars will call',
+              required: true,
+            ),
+            _Input(
+              hint: '98765 43210',
+              controller: contactPhoneController,
+              number: true,
+              maxLength: 10,
+              errorText: _fieldErrors['phone'],
+              onChanged: (_) => _clearError('phone'),
+            ),
+            const SizedBox(height: 12),
+            const _Label('Company name', required: true),
+            _Input(
+              hint: 'e.g. Sri Sai Textiles',
+              controller: contactCompanyController,
+              errorText: _fieldErrors['company'],
+              onChanged: (_) => _clearError('company'),
+            ),
+            const SizedBox(height: 12),
+            const _Label('Email', required: true),
+            ContactEmailField(
+              controller: contactEmailController,
+              verifiedEmail: _verifiedEmail,
+              errorText: _fieldErrors['email'],
+              onVerified: (email) => setState(() {
+                _verifiedEmail = email;
+                _fieldErrors.remove('email');
+              }),
+            ),
+            const SizedBox(height: 12),
+            const _Label('Company’s complete address', required: true),
+            _Input(
+              hint: 'Building, street, area, city and PIN code',
+              controller: contactAddressController,
+              lines: 3,
+              errorText: _fieldErrors['companyAddress'],
+              onChanged: (_) => _clearError('companyAddress'),
+            ),
+            if (_savedCompany != null)
+              TextButton.icon(
+                onPressed: _useBusinessProfile,
+                icon: const Icon(LucideIcons.building2, size: 16),
+                label: const Text('Fill from my business profile'),
               ),
-              const _Hint('This number shows on the job post.'),
-            ],
+            _Hint(
+              contact == 'Apply in the app'
+                  ? 'Karigars don’t see these details on an apply-only job.'
+                  : 'These contact details show on the job post.',
+            ),
           ],
         ),
       ),
@@ -2123,29 +2555,28 @@ class _PostJobScreenState extends State<PostJobScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _HeadingIcon(LucideIcons.flame),
+                _HeadingIcon(LucideIcons.calendarClock),
                 SizedBox(width: 10),
-                Text(
-                  'When should they join?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    'When do you need the candidate to join?',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
                 ),
               ],
             ),
-            _contactChoice(
-              value: 'immediate',
-              title: 'Urgent — within 1–2 weeks',
-              detail: 'Your job shows an “Urgent” tag.',
-              selected: hiringUrgency == 'immediate',
-              onChanged: (value) => hiringUrgency = value,
-            ),
-            _contactChoice(
-              value: 'can_wait',
-              title: 'No rush',
-              detail: 'Finding the right karigar matters more.',
-              selected: hiringUrgency == 'can_wait',
-              onChanged: (value) => hiringUrgency = value,
-            ),
+            for (final choice in _joinChoices.entries)
+              _feeChoice(
+                selected: hiringUrgency == choice.key,
+                title: choice.value,
+                onTap: () => setState(() => hiringUrgency = choice.key),
+              ),
           ],
         ),
       ),
@@ -2199,6 +2630,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
           style: TextStyle(color: AppColors.amber),
         ),
       ),
+      const SizedBox(height: 14),
+      _matchPreview(),
     ],
   );
 
@@ -2230,6 +2663,47 @@ class _PostJobScreenState extends State<PostJobScreen> {
       widget.job?.isDraft == true || widget.job?.status == 'draft';
   bool get canDraft => widget.job == null || editingDraft;
   final selectedPerks = <String>{};
+  final selectedQualifications = <String>{};
+  final selectedCertifications = <String>{};
+  List<String> qualificationOptions = const [
+    'Not required',
+    '5th pass',
+    '8th pass',
+    '10th pass',
+    '12th pass',
+    'ITI',
+    'Diploma',
+    'Graduate',
+  ];
+  List<String> certificationOptions = const [
+    'ITI trade certificate',
+    'Skill India (PMKVY) certificate',
+    'NSQF certificate',
+    'Apprenticeship certificate',
+    'Wireman / electrician licence',
+    'Safety training certificate',
+    'Driving licence',
+    'Police verification',
+  ];
+
+  /// The areas of [_areasFor] ("state/city").
+  List<Json> _areas = const [];
+  String? _areasFor;
+  bool _areasLoading = false;
+
+  /// The picked area's own point, when the list has one.
+  LatLng? _areaPoint;
+  String? feeReceiver;
+  String? _verifiedEmail;
+  List<Json> _matches = const [];
+  bool _matchesLoading = false;
+  final incentiveMinController = TextEditingController();
+  final feeNoteController = TextEditingController();
+  final contactCompanyController = TextEditingController();
+  final contactEmailController = TextEditingController();
+  final contactAddressController = TextEditingController();
+  final customQualificationController = TextEditingController();
+  final customCertificationController = TextEditingController();
   String shift = 'Day';
   String? gender;
   List<Map<String, String>> genderOptions = const [
@@ -2308,11 +2782,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
     {'value': 'remote', 'label': 'Work from home'},
     {'value': 'both', 'label': 'Both (Site & Home)'},
   ];
-  Set<String> allowedWorkDays = const {};
-  Set<String> allowedInterviewDays = const {};
   final titleController = TextEditingController();
   final openingsController = TextEditingController(text: '1');
-  final experienceController = TextEditingController(text: '0');
+  final experienceController = TextEditingController();
   final experienceMaxController = TextEditingController();
   final wageMinController = TextEditingController();
   final wageMaxController = TextEditingController();
@@ -2363,13 +2835,42 @@ class _PostJobScreenState extends State<PostJobScreen> {
     titleController.text = job.title;
     descriptionController.text = job.description;
     openingsController.text = job.vacancies > 0 ? '${job.vacancies}' : '';
-    experienceController.text = '${job.experienceMin}';
-    experienceMaxController.text = job.experienceMax?.toString() ?? '';
+    // The level is read from the saved years; the form used to open every
+    // job as "Anyone".
+    experienceLevel = job.experienceMin > 0
+        ? 'experienced'
+        : job.experienceMax == 0
+        ? 'freshers'
+        : 'any';
+    if (experienceLevel == 'experienced') {
+      experienceController.text = '${job.experienceMin}';
+      experienceMaxController.text = job.experienceMax?.toString() ?? '';
+    }
     // Saved pay arrives as 15000.0; the boxes showed that ".0".
     wageMinController.text = job.wageMin > 0 ? _plainAmount(job.wageMin) : '';
     wageMaxController.text = job.wageMax > 0 ? _plainAmount(job.wageMax) : '';
     contactPhoneController.text = job.contactPhone ?? '';
-    addressController.text = job.address ?? '';
+    // Before 2026-12-01 the area, when there was one, led the address as
+    // "Area: …".
+    final legacy = RegExp(
+      r'^Area:\s*([^,]+)(?:,\s*(.*))?$',
+    ).firstMatch(job.address ?? '');
+    areaController.text = job.area ?? legacy?.group(1)?.trim() ?? '';
+    addressController.text = legacy != null
+        ? (legacy.group(2) ?? '')
+        : job.address ?? '';
+    selectedQualifications.addAll(job.qualifications);
+    selectedCertifications.addAll(job.certifications);
+    feeReceiver = job.workerFeeReceiver;
+    feeNoteController.text = job.workerFeeNote ?? '';
+    contactCompanyController.text = job.contactCompany ?? '';
+    contactEmailController.text = job.contactEmail ?? '';
+    contactAddressController.text = job.contactAddress ?? '';
+    // A job that went live had its email proved then; the server says so for
+    // a draft.
+    if (job.contactEmailVerified || job.publishedAt != null) {
+      _verifiedEmail = job.contactEmail?.toLowerCase();
+    }
     shiftStartController.text = job.shiftStart ?? '';
     shiftEndController.text = job.shiftEnd ?? '';
     shiftStartTime = _parseTime(job.shiftStart);
@@ -2427,25 +2928,30 @@ class _PostJobScreenState extends State<PostJobScreen> {
     reachCityController.text = reachCity ?? '';
     relocationAllowed = job.relocationAllowed;
     selectedLanguages.addAll(job.languages);
-    selectedAssets.addAll(job.assets);
+    selectedAssets.addAll(job.assets.map(_assetLabel));
     workDays
       ..clear()
       ..addAll(
         job.workDays.isEmpty
             ? const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-            : job.workDays,
+            : job.workDays.map(_dayLabel),
       );
     interviewDays
       ..clear()
       ..addAll(
         job.interviewDays.isEmpty
             ? const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-            : job.interviewDays,
+            : job.interviewDays.map(_dayLabel),
       );
     ageMinController.text = job.ageMin?.toString() ?? '';
     ageMaxController.text = job.ageMax?.toString() ?? '';
     givesIncentive = job.incentiveMax != null;
-    incentiveMaxController.text = job.incentiveMax?.toString() ?? '';
+    incentiveMinController.text = job.incentiveMin == null
+        ? ''
+        : _plainAmount(job.incentiveMin!);
+    incentiveMaxController.text = job.incentiveMax == null
+        ? ''
+        : _plainAmount(job.incentiveMax!);
     incentiveTypeController.text = job.incentiveType ?? '';
     otherRequirementsController.text = job.otherRequirements ?? '';
     interviewStartController.text = job.interviewStart ?? '11:00';
@@ -2453,8 +2959,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
     interviewAddressController.text = job.interviewAddress ?? '';
     workerFeePurposeController.text = job.workerFeePurpose ?? '';
     requiresWorkerFee = job.requiresWorkerFee;
-    workerFeeAmountController.text = job.workerFeeAmount?.toString() ?? '';
-    hiringUrgency = job.hiringUrgency;
+    workerFeeAmountController.text = job.workerFeeAmount == null
+        ? ''
+        : _plainAmount(job.workerFeeAmount!);
+    // "Urgent" is no longer a choice.
+    hiringUrgency = job.hiringUrgency == 'immediate'
+        ? 'soon'
+        : job.hiringUrgency;
     // A job saved without a map pin opened the map on the middle of India,
     // while the text claimed the pin was on the city. Put it on the city.
     if (selectedLocation == null && city != null) {
@@ -2495,6 +3006,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
   Future<void> _pickTime({required bool start}) async {
     final initial = start ? shiftStartTime : shiftEndTime;
+    FocusManager.instance.primaryFocus?.unfocus();
     final selected = await showTimePicker(
       context: context,
       initialTime:
@@ -2518,10 +3030,151 @@ class _PostJobScreenState extends State<PostJobScreen> {
     });
   }
 
-  Future<TimeOfDay?> _chooseTime(TimeOfDay? initial) => showTimePicker(
-    context: context,
-    initialTime: initial ?? const TimeOfDay(hour: 9, minute: 0),
-  );
+  Future<void> _pickRotationalTime(int index, {required bool start}) async {
+    final timing = rotationalTimings[index];
+    final selected = await _chooseTime(
+      _parseTime(start ? timing.start : timing.end),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      if (start) {
+        timing.start = _formatTime(selected);
+      } else {
+        timing.end = _formatTime(selected);
+      }
+      _fieldErrors.remove('rotation');
+    });
+  }
+
+  Future<void> _pickCoreTime({required bool start}) async {
+    final selected = await _chooseTime(start ? coreStartTime : coreEndTime);
+    if (selected == null || !mounted) return;
+    setState(() {
+      if (start) {
+        coreStartTime = selected;
+      } else {
+        coreEndTime = selected;
+      }
+      _fieldErrors.remove('coreHours');
+    });
+  }
+
+  void _clearError(String field) {
+    if (_fieldErrors.containsKey(field)) {
+      setState(() => _fieldErrors.remove(field));
+    }
+  }
+
+  /// "Ladies Tailor jobs", for lines about what jobs like this one ask.
+  String get _jobNoun {
+    final title = titleController.text.trim();
+    return title.isEmpty ? 'jobs like this' : '$title jobs';
+  }
+
+  /// The business name and address from the profile, when it has any.
+  (String, String)? get _savedCompany {
+    final profile = AppScope.maybeOf(context)?.profile.profile;
+    if (profile == null) return null;
+    final name = profile.companyName.trim();
+    final address = [profile.address, profile.area, profile.city, profile.state]
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .join(', ');
+    return name.isEmpty && address.isEmpty ? null : (name, address);
+  }
+
+  void _useBusinessProfile() {
+    final saved = _savedCompany;
+    if (saved == null) return;
+    setState(() {
+      if (saved.$1.isNotEmpty) {
+        contactCompanyController.text = saved.$1;
+        _fieldErrors.remove('company');
+      }
+      if (saved.$2.isNotEmpty) {
+        contactAddressController.text = saved.$2;
+        _fieldErrors.remove('companyAddress');
+      }
+    });
+  }
+
+  void _clearArea() {
+    areaController.clear();
+    _areaPoint = null;
+  }
+
+  LatLng? _pointOf(Json area) {
+    final lat = area['latitude'], lng = area['longitude'];
+    return lat is num && lng is num
+        ? LatLng(lat.toDouble(), lng.toDouble())
+        : null;
+  }
+
+  /// The picked city's areas, fetched once. An area not listed is typed.
+  Future<void> _chooseArea() async {
+    final key = '$state/$city';
+    if (_areasFor != key) {
+      setState(() => _areasLoading = true);
+      try {
+        final areas = await AppScope.of(context).api.areas(state!, city!);
+        if (!mounted || key != '$state/$city') return;
+        _areas = areas;
+        _areasFor = key;
+      } catch (_) {
+        // The area can still be typed.
+        _areas = const [];
+      } finally {
+        if (mounted) setState(() => _areasLoading = false);
+      }
+    }
+    if (!mounted) return;
+    final picked = await showSearchableOptionSheet(
+      context,
+      title: 'Select area in $city',
+      values: [for (final area in _areas) '${area['name']}'],
+      allowCustom: true,
+    );
+    if (picked == null || picked.trim().isEmpty || !mounted) return;
+    final listed = _areas.where(
+      (area) => '${area['name']}'.toLowerCase() == picked.toLowerCase(),
+    );
+    final area = picked.trim();
+    final postal = listed.isEmpty ? null : _pointOf(listed.first);
+    setState(() {
+      areaController.text = area;
+      _areaPoint = postal;
+      _fieldErrors.remove('area');
+      // The job's point is the area's: "Nearby" karigars are counted from it.
+      if (postal != null) selectedLocation = postal;
+    });
+    final point = await findAreaPoint(
+      area: area,
+      city: city!,
+      state: state!,
+      listed: postal,
+    );
+    if (!mounted || areaController.text != area) return;
+    if (point != null) {
+      setState(() {
+        _areaPoint = point;
+        selectedLocation = point;
+      });
+    }
+    if (_areaPoint == null || addressController.text.trim().isNotEmpty) {
+      await _pinFromEnteredLocation();
+    }
+  }
+
+  Future<TimeOfDay?> _chooseTime(TimeOfDay? initial) {
+    // Closing the picker gave the focus back to the last text box, and its
+    // keyboard came up over the form.
+    FocusManager.instance.primaryFocus?.unfocus();
+    return showTimePicker(
+      context: context,
+      initialTime: initial ?? const TimeOfDay(hour: 9, minute: 0),
+    );
+  }
 
   String _formatTime(TimeOfDay value) =>
       '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
@@ -2531,6 +3184,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final next = value.toLowerCase();
     setState(() {
       shift = value;
+      // The other shift's errors no longer apply.
+      for (final field in ['rotation', 'workHours', 'coreHours']) {
+        _fieldErrors.remove(field);
+      }
       if (next == 'rotational' && rotationalTimings.isEmpty) {
         rotationalTimings.add(_ShiftTiming('', ''));
       }
@@ -2603,6 +3260,14 @@ class _PostJobScreenState extends State<PostJobScreen> {
             shiftEndTime = _parseTime(defaults.end);
           }
         }
+        final apiQualifications = _names(response['qualifications']);
+        final apiCertifications = _names(response['certifications']);
+        if (apiQualifications.isNotEmpty) {
+          qualificationOptions = apiQualifications;
+        }
+        if (apiCertifications.isNotEmpty) {
+          certificationOptions = apiCertifications;
+        }
         final apiPerks = _names(response['perks']);
         states = _names(response['states']);
         if (city != null) cities = [city!];
@@ -2634,18 +3299,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
           final parsedWorkModes = _modeOptions(options['work_modes']);
           if (parsedWorkModes.isNotEmpty) workModes = parsedWorkModes;
           final parsedGenders = _modeOptions(options['genders']);
-          final optionWorkDays = _optionValues(options['work_days']);
-          final optionInterviewDays = _optionValues(
-            options['interview_days'] ?? options['work_days'],
-          );
           final optionDefaults = _shiftDefaults(options['shift_defaults']);
           final maxTimings = (options['max_shift_timings'] as num?)?.toInt();
           setState(() {
             if (parsedGenders.isNotEmpty) genderOptions = parsedGenders;
-            if (optionWorkDays.isNotEmpty) allowedWorkDays = optionWorkDays;
-            if (optionInterviewDays.isNotEmpty) {
-              allowedInterviewDays = optionInterviewDays;
-            }
             if (optionDefaults.isNotEmpty) shiftDefaults = optionDefaults;
             if (maxTimings != null && maxTimings > 0) {
               maxShiftTimings = maxTimings;
@@ -2732,8 +3389,14 @@ class _PostJobScreenState extends State<PostJobScreen> {
       workerFeePurposeController,
       workerFeeAmountController,
       workHoursController,
+      incentiveMinController,
+      feeNoteController,
+      contactCompanyController,
+      contactEmailController,
+      contactAddressController,
     ])
       controller.text,
+    feeReceiver,
     category,
     _otherCategorySelected,
     state,
@@ -2769,6 +3432,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
       selectedAssets,
       workDays,
       interviewDays,
+      selectedQualifications,
+      selectedCertifications,
     ])
       (set.toList()..sort()).join(','),
     rotationalTimings.map((t) => '${t.start}-${t.end}').join(','),
@@ -2995,16 +3660,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
           .where((item) => item['value']!.isNotEmpty)
           .toList();
 
-  Set<String> _optionValues(dynamic value) => (value as List? ?? const [])
-      .map((item) {
-        if (item is Map) {
-          return '${item['value'] ?? item['key'] ?? item['id'] ?? ''}';
-        }
-        return '$item';
-      })
-      .where((item) => item.isNotEmpty)
-      .toSet();
-
   Map<String, _ShiftDefault> _shiftDefaults(dynamic value) {
     if (value is! Map) return const {};
     final defaults = <String, _ShiftDefault>{};
@@ -3028,7 +3683,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
     setState(() {
       state = value;
       _fieldErrors.remove('state');
-      if (!keepSelectedCity) city = null;
+      if (!keepSelectedCity) {
+        city = null;
+        _clearArea();
+      }
       if (!keepSelectedLocation) selectedLocation = null;
       cities = const [];
     });
@@ -3042,27 +3700,34 @@ class _PostJobScreenState extends State<PostJobScreen> {
     }
   }
 
+  /// Puts the pin on what is typed. With an area picked, an address the
+  /// geocoder places far from it is ignored: the area's point stays.
   Future<void> _pinFromEnteredLocation() async {
+    final areaPoint = _areaPoint;
+    if (areaPoint != null && addressController.text.trim().isEmpty) {
+      setState(() => selectedLocation = areaPoint);
+      return;
+    }
     final query = [
       addressController.text.trim(),
-      if (areaController.text.trim() != addressController.text.trim())
-        areaController.text.trim(),
+      areaController.text.trim(),
       ?city,
       ?state,
       'India',
-    ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
-    if (query.isEmpty) return;
+    ].where((part) => part.isNotEmpty).join(', ');
     try {
       final places = await locationFromAddress(query);
       if (!mounted || places.isEmpty) return;
-      setState(
-        () => selectedLocation = LatLng(
-          places.first.latitude,
-          places.first.longitude,
-        ),
-      );
+      final found = LatLng(places.first.latitude, places.first.longitude);
+      final tooFar =
+          areaPoint != null &&
+          const Distance().as(LengthUnit.Kilometer, areaPoint, found) > 8;
+      setState(() => selectedLocation = tooFar ? areaPoint : found);
     } catch (_) {
       // Leave manual entry usable when device geocoding is unavailable.
+      if (mounted && areaPoint != null) {
+        setState(() => selectedLocation = areaPoint);
+      }
     }
   }
 
@@ -3090,20 +3755,24 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   ? place.locality
                   : place.subAdministrativeArea)
               ?.trim();
-      if (detectedState != null &&
-          detectedState.isNotEmpty &&
-          state != detectedState) {
+      // The map only fills what is still empty: moving the pin used to
+      // rewrite the chosen city and the typed address.
+      if (state == null &&
+          detectedState != null &&
+          states.contains(detectedState)) {
         await _loadCities(detectedState, keepSelectedLocation: true);
       }
       if (!mounted) return;
       setState(() {
-        if (detectedCity != null && detectedCity.isNotEmpty) {
+        if (city == null &&
+            detectedCity != null &&
+            cities.contains(detectedCity)) {
           city = detectedCity;
         }
-        final area = place.subLocality?.trim() ?? place.thoroughfare?.trim();
-        if (area != null && area.isNotEmpty) {
+        final area = (place.subLocality ?? '').trim();
+        if (city != null && areaController.text.isEmpty && area.isNotEmpty) {
           areaController.text = area;
-          addressController.text = area;
+          _fieldErrors.remove('area');
         }
       });
     } catch (_) {
@@ -3118,8 +3787,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final vacancies = int.tryParse(openingsController.text);
     final experience = int.tryParse(experienceController.text);
     final experienceMax = int.tryParse(experienceMaxController.text);
+    final experienced = experienceLevel == 'experienced';
     final wageMin = num.tryParse(wageMinController.text);
     final wageMax = num.tryParse(wageMaxController.text);
+    final phone = contactPhoneController.text.trim();
+    final phoneValid = RegExp(r'^[6-9]\d{9}$').hasMatch(phone);
+    final email = contactEmailController.text.trim().toLowerCase();
     final workHours = num.tryParse(workHoursController.text);
     final shiftValue = shift.toLowerCase();
     final contactMode = {
@@ -3159,12 +3832,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
       _message('Maximum wage cannot be lower than minimum wage.');
       return;
     }
-    if (!draft &&
-        givesIncentive &&
-        (double.tryParse(incentiveMaxController.text.trim()) ?? 0) <= 0) {
-      _message('Enter the monthly bonus or incentive amount.');
-      return;
-    }
     if (!draft && reach == 'nearby' && (reachKm < 1 || reachKm > 50)) {
       _message('Choose a range between 1 and 50 km.');
       return;
@@ -3193,6 +3860,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       return;
     }
     if (!draft &&
+        experienced &&
         experience != null &&
         experienceMax != null &&
         experienceMax < experience) {
@@ -3236,18 +3904,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
         }
       }
     }
-    if (!draft &&
-        contactMode != 'apply' &&
-        !RegExp(r'^[6-9]\d{9}$').hasMatch(contactPhoneController.text.trim())) {
-      _message('Enter a valid 10-digit contact number.');
-      return;
-    }
-    if (!draft &&
-        contactMode != 'apply' &&
-        contactDesignationController.text.trim().isEmpty) {
-      _message('Enter the designation of the person who picks up calls.');
-      return;
-    }
     final values = <String, dynamic>{
       'title': title,
       if (description.isNotEmpty) 'description': description,
@@ -3261,26 +3917,30 @@ class _PostJobScreenState extends State<PostJobScreen> {
       'relocation_allowed': relocationAllowed,
       'languages': selectedLanguages.toList(),
       'assets': selectedAssets.map(_assetBodyValue).toList(),
-      if (workDays.any(allowedWorkDays.contains))
-        'work_days': workDays.where(allowedWorkDays.contains).toList(),
-      if (interviewDays.any(allowedInterviewDays.contains))
-        'interview_days': interviewDays
-            .where(allowedInterviewDays.contains)
-            .toList(),
+      // The server names days "mon"…"sun"; they were never sent before.
+      'work_days': [for (final day in workDays) day.toLowerCase()],
+      'interview_days': [for (final day in interviewDays) day.toLowerCase()],
       'hiring_urgency': hiringUrgency,
       if (expiresAt != null)
         'expires_at':
             '${expiresAt!.year.toString().padLeft(4, '0')}-${expiresAt!.month.toString().padLeft(2, '0')}-${expiresAt!.day.toString().padLeft(2, '0')}',
-      if (experienceLevel == 'freshers') 'experience_min': 0,
-      if (experienceLevel == 'freshers') 'experience_max': 0,
       if (ageMinController.text.trim().isNotEmpty)
         'age_min': int.tryParse(ageMinController.text.trim()),
       if (ageMaxController.text.trim().isNotEmpty)
         'age_max': int.tryParse(ageMaxController.text.trim()),
-      if (givesIncentive)
-        'incentive_max': double.tryParse(incentiveMaxController.text.trim()),
-      if (givesIncentive && incentiveTypeController.text.trim().isNotEmpty)
-        'incentive_type': incentiveTypeController.text.trim(),
+      // Sent as null when the bonus is off, so an edit removes it.
+      'incentive_min': givesIncentive
+          ? num.tryParse(incentiveMinController.text.trim())
+          : null,
+      'incentive_max': givesIncentive
+          ? num.tryParse(incentiveMaxController.text.trim())
+          : null,
+      'incentive_type':
+          givesIncentive && incentiveTypeController.text.trim().isNotEmpty
+          ? incentiveTypeController.text.trim()
+          : null,
+      'qualifications': selectedQualifications.toList(),
+      'certifications': selectedCertifications.toList(),
       if (otherRequirementsController.text.trim().isNotEmpty)
         'other_requirements': otherRequirementsController.text.trim(),
       if (!draft || selectedSkills.isNotEmpty)
@@ -3290,24 +3950,20 @@ class _PostJobScreenState extends State<PostJobScreen> {
       if (!draft || wageMin != null || wageMax != null) 'wage_type': wageType,
       'city': ?city,
       'state': ?state,
-      if (areaController.text.trim().isNotEmpty ||
-          addressController.text.trim().isNotEmpty)
-        'address': [
-          if (areaController.text.trim().isNotEmpty)
-            'Area: ${areaController.text.trim()}',
-          if (addressController.text.trim().isNotEmpty)
-            addressController.text.trim(),
-        ].join(', '),
+      'area': areaController.text.trim(),
+      'address': addressController.text.trim(),
       if (selectedLocation != null) 'latitude': selectedLocation!.latitude,
       if (selectedLocation != null) 'longitude': selectedLocation!.longitude,
       if (!draft && vacancies != null && vacancies > 0) 'vacancies': vacancies,
-      if (!draft || (experience != null && experience > 0))
-        'experience_min': experience != null && experience >= 0
-            ? experience
-            : 0,
-      if (experienceMax != null && experienceMax >= 0)
-        'experience_max': experienceMax,
-      if (!draft) 'shift': shiftValue,
+      if (!draft || experienceLevel != 'any')
+        'experience_min': experienced ? experience ?? 0 : 0,
+      if (!draft || experienceLevel != 'any')
+        'experience_max': switch (experienceLevel) {
+          'freshers' => 0,
+          'experienced' => experienceMax,
+          _ => null,
+        },
+      'shift': shiftValue,
       if ((shiftValue == 'day' || shiftValue == 'night') &&
           shiftStartController.text.trim().isNotEmpty)
         'shift_start': shiftStartController.text.trim(),
@@ -3328,13 +3984,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       if (shiftValue == 'flexible' && addCoreHours && coreEndTime != null)
         'core_end': _formatTime(coreEndTime!),
       if (!draft || selectedPerks.isNotEmpty) 'perks': selectedPerks.toList(),
-      'contact_mode':
-          draft &&
-              !RegExp(
-                r'^[6-9]\d{9}$',
-              ).hasMatch(contactPhoneController.text.trim())
-          ? 'apply'
-          : contactMode,
+      'contact_mode': draft && !phoneValid ? 'apply' : contactMode,
       'work_mode': workMode,
       if (interviewStartController.text.trim().isNotEmpty)
         'interview_start': interviewStartController.text.trim(),
@@ -3346,15 +3996,27 @@ class _PostJobScreenState extends State<PostJobScreen> {
             : interviewAddressController.text.trim().isEmpty
             ? null
             : interviewAddressController.text.trim(),
-      if (workerFeePurposeController.text.trim().isNotEmpty)
-        'worker_fee_purpose': workerFeePurposeController.text.trim(),
-      if (contactMode != 'apply' &&
-          RegExp(r'^[6-9]\d{9}$').hasMatch(contactPhoneController.text.trim()))
-        'contact_phone': contactPhoneController.text.trim(),
-      if (!draft && contactMode != 'apply')
+      'worker_fee_purpose':
+          requiresWorkerFee && workerFeePurposeController.text.isNotEmpty
+          ? workerFeePurposeController.text
+          : null,
+      'worker_fee_receiver': requiresWorkerFee ? feeReceiver : null,
+      'worker_fee_note':
+          requiresWorkerFee && workerFeePurposeController.text == 'other'
+          ? feeNoteController.text.trim()
+          : null,
+      if (phoneValid) 'contact_phone': phone,
+      // Sending the company even when empty asks the server to check the
+      // whole contact on a job going live.
+      if (!draft || contactNameController.text.trim().isNotEmpty)
         'contact_name': contactNameController.text.trim(),
-      if (!draft && contactMode != 'apply')
+      if (!draft || contactDesignationController.text.trim().isNotEmpty)
         'contact_designation': contactDesignationController.text.trim(),
+      if (!draft || contactCompanyController.text.trim().isNotEmpty)
+        'contact_company': contactCompanyController.text.trim(),
+      if (!draft || looksLikeEmail(email)) 'contact_email': email,
+      if (!draft || contactAddressController.text.trim().isNotEmpty)
+        'contact_address': contactAddressController.text.trim(),
       'requires_worker_fee': requiresWorkerFee,
       'worker_fee_amount': requiresWorkerFee
           ? num.tryParse(workerFeeAmountController.text.trim())
@@ -3747,6 +4409,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
       }
       if (state == null) errors['state'] = 'Pick the state.';
       if (city == null) errors['city'] = 'Pick the city.';
+      if (areaController.text.trim().isEmpty) {
+        errors['area'] = 'Pick the area.';
+      }
       if (wageMin != null && wageMax != null && wageMax < wageMin) {
         errors['wage'] = '“To” can’t be less than “From”.';
       }
@@ -3755,9 +4420,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
       if ((wageMin ?? 0) > 1000000 || (wageMax ?? 0) > 1000000) {
         errors['wage'] = 'Monthly pay looks too high. Check the amount.';
       }
-      if (givesIncentive &&
-          (num.tryParse(incentiveMaxController.text.trim()) ?? 0) <= 0) {
-        errors['incentive'] = 'Enter the monthly bonus or incentive amount.';
+      if (givesIncentive) {
+        final low = num.tryParse(incentiveMinController.text.trim()) ?? 0;
+        final high = num.tryParse(incentiveMaxController.text.trim()) ?? 0;
+        if (low <= 0) {
+          errors['incentiveMin'] = 'Enter the minimum bonus.';
+        }
+        if (high <= 0) {
+          errors['incentive'] = 'Enter the maximum bonus.';
+        } else if (high < low) {
+          errors['incentive'] = 'Maximum can’t be less than minimum.';
+        }
       }
     }
     if (step == 1) {
@@ -3766,8 +4439,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
       if (experienceLevel == 'experienced' && (min == null || min < 1)) {
         errors['experienceMin'] = 'Enter at least 1 year.';
       }
-      if (min != null && max != null && max < min) {
-        errors['experienceMax'] = 'Max years can’t be less than min years.';
+      if (experienceLevel == 'experienced' &&
+          min != null &&
+          max != null &&
+          max < min) {
+        errors['experienceMax'] = 'Maximum can’t be less than minimum.';
       }
       if (reach == 'nearby' && (reachKm < 1 || reachKm > 50)) {
         errors['reachCity'] = 'Choose a range between 1 and 50 km.';
@@ -3788,22 +4464,51 @@ class _PostJobScreenState extends State<PostJobScreen> {
       }
     }
     if (step == 2) {
-      if (_coreHoursError != null) errors['interviewTime'] = _coreHoursError!;
+      if (shift == 'Rotational' &&
+          (rotationalTimings.isEmpty ||
+              rotationalTimings.any(
+                (t) => t.start.isEmpty || t.end.isEmpty || t.start == t.end,
+              ))) {
+        errors['rotation'] = 'Give every shift a different From and To time.';
+      }
+      if (shift == 'Flexible') {
+        final hours = num.tryParse(workHoursController.text.trim()) ?? 0;
+        final most = workHoursPeriod == 'week' ? 168 : 24;
+        if (hours <= 0 || hours > most) {
+          errors['workHours'] = 'Enter 1 to $most hours a $workHoursPeriod.';
+        }
+        if (addCoreHours && (coreStartTime == null || coreEndTime == null)) {
+          errors['coreHours'] = 'Pick both core working times.';
+        } else if (_coreHoursError != null) {
+          errors['coreHours'] = _coreHoursError!;
+        }
+      }
       final hasStart = interviewStartController.text.trim().isNotEmpty;
       final hasEnd = interviewEndController.text.trim().isNotEmpty;
       if (hasStart != hasEnd) {
         errors['interviewTime'] = 'Give both interview times, or neither.';
       }
-      if (requiresWorkerFee &&
-          (num.tryParse(workerFeeAmountController.text.trim()) ?? 0) <= 0) {
-        errors['fee'] = 'Enter the fee amount.';
+      if (requiresWorkerFee) {
+        if ((num.tryParse(workerFeeAmountController.text.trim()) ?? 0) <= 0) {
+          errors['fee'] = 'Enter the fee amount.';
+        }
+        if (workerFeePurposeController.text == 'other' &&
+            feeNoteController.text.trim().isEmpty) {
+          errors['feeNote'] = 'Explain why this fee or deposit is required.';
+        }
+        if (feeReceiver == null) {
+          errors['feeReceiver'] = 'Say who receives the fee or deposit.';
+        }
       }
       if (descriptionController.text.trim().isEmpty) {
         errors['description'] =
             'Write a short description, or tap “Write with AI”.';
       }
     }
-    if (step == 3 && contact != 'Apply in the app') {
+    if (step == 3) {
+      if (contactNameController.text.trim().isEmpty) {
+        errors['contactName'] = 'Enter the contact person’s name.';
+      }
       if (contactDesignationController.text.trim().isEmpty) {
         errors['designation'] = 'Enter the contact person’s designation.';
       }
@@ -3811,6 +4516,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
         r'^[6-9]\d{9}$',
       ).hasMatch(contactPhoneController.text.trim())) {
         errors['phone'] = 'Enter a valid 10-digit mobile number.';
+      }
+      if (contactCompanyController.text.trim().isEmpty) {
+        errors['company'] = 'Enter the company name.';
+      }
+      if (!looksLikeEmail(contactEmailController.text)) {
+        errors['email'] = 'Enter a valid contact email.';
+      } else if (!_emailVerified) {
+        errors['email'] = 'Verify this email with the code we send to it.';
+      }
+      if (contactAddressController.text.trim().isEmpty) {
+        errors['companyAddress'] = 'Enter the company’s complete address.';
       }
     }
     return errors;
@@ -3871,6 +4587,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
     customSkillController.dispose();
     customLanguageController.dispose();
     customAssetController.dispose();
+    incentiveMinController.dispose();
+    feeNoteController.dispose();
+    contactCompanyController.dispose();
+    contactEmailController.dispose();
+    contactAddressController.dispose();
+    customQualificationController.dispose();
+    customCertificationController.dispose();
     workerFeeAmountController.dispose();
     _formScrollController.dispose();
     super.dispose();
@@ -3883,6 +4606,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     if (_shownStep != _step) {
       _shownStep = _step;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _step == 3) _loadMatches();
         if (mounted && _formScrollController.hasClients) {
           _formScrollController.jumpTo(0);
         }
@@ -3924,16 +4648,22 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     controller: _formScrollController,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     children: [
-                      if (_summaryErrors.isNotEmpty) ...[
-                        _JobErrorSummary(
-                          errors: _summaryErrors,
-                          onDismiss: () => setState(() {
-                            formErrors = const [];
-                            _summaryFollowsFields = false;
-                          }),
+                      // Always one slot, empty or not. A box that came and
+                      // went moved the form down the list: the field being
+                      // typed in lost its focus on the first letter.
+                      if (_summaryErrors.isEmpty)
+                        const SizedBox.shrink()
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _JobErrorSummary(
+                            errors: _summaryErrors,
+                            onDismiss: () => setState(() {
+                              formErrors = const [];
+                              _summaryFollowsFields = false;
+                            }),
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                      ],
                       if (_step == 0) _stepOneContent(),
                       if (_step == 1) _stepTwoContent(),
                       if (_step == 2) _stepThreeContent(),
@@ -4056,8 +4786,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
         'fluent': 'Fluent',
         'nearby': 'Nearby',
         'city': 'From a city',
-        'immediate': 'Urgent — within 1–2 weeks',
-        'can_wait': 'No rush',
       }[value] ??
       value;
 

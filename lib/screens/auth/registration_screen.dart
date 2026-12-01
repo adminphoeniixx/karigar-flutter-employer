@@ -10,7 +10,9 @@ import 'package:flutter/services.dart';
 import '../../widgets/localized_text.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:employer_kariger_app/core/api/api_exception.dart';
 import 'package:employer_kariger_app/core/app_scope.dart';
+import 'package:employer_kariger_app/core/area_pin.dart';
 import 'package:employer_kariger_app/widgets/searchable_option_sheet.dart';
 import 'package:employer_kariger_app/core/theme.dart';
 import 'package:employer_kariger_app/screens/dashboard/main_shell.dart';
@@ -61,6 +63,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   List<String> industries = const [];
   List<String> states = const [];
   List<String> cities = const [];
+
+  /// The areas of [_areasFor] ("state/city").
+  List<Map<String, dynamic>> _areas = const [];
+  String? _areasFor;
+  bool _areasLoading = false;
   List<String> availableTrades = trades;
   Map<String, List<String>> hiringSkills = const {};
   List<Map<String, dynamic>> individualWorkTypes = const [];
@@ -186,7 +193,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final savedState = text('state');
     final savedCity = text('city');
     if (savedState != null) {
+      final savedArea = areaController.text;
       await _loadCities(savedState);
+      if (mounted) areaController.text = savedArea;
       if (mounted && savedCity != null) {
         setState(() {
           city = savedCity;
@@ -343,6 +352,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> _loadCities(String selectedState) async {
     setState(() {
+      if (selectedState != state) areaController.clear();
       state = selectedState;
       city = null;
       cities = const [];
@@ -358,6 +368,62 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _message('Could not load cities. Please try again.');
     } finally {
       if (mounted) setState(() => referenceLoading = false);
+    }
+  }
+
+  /// The picked city's areas, fetched once. An area not listed is typed.
+  Future<void> _chooseArea() async {
+    final key = '$state/$city';
+    if (_areasFor != key) {
+      setState(() => _areasLoading = true);
+      try {
+        final areas = await AppScope.of(context).api.areas(state!, city!);
+        if (!mounted || key != '$state/$city') return;
+        _areas = areas;
+        _areasFor = key;
+      } catch (_) {
+        // The area can still be typed.
+        _areas = const [];
+      } finally {
+        if (mounted) setState(() => _areasLoading = false);
+      }
+    }
+    if (!mounted) return;
+    await _choose(
+      title: 'Select area in $city',
+      values: [for (final area in _areas) '${area['name']}'],
+      allowCustom: true,
+      onSelected: (picked) {
+        final listed = _areas.where(
+          (area) => '${area['name']}'.toLowerCase() == picked.toLowerCase(),
+        );
+        final lat = listed.isEmpty ? null : listed.first['latitude'];
+        final lng = listed.isEmpty ? null : listed.first['longitude'];
+        final postal = lat is num && lng is num
+            ? LatLng(lat.toDouble(), lng.toDouble())
+            : null;
+        setState(() {
+          areaController.text = picked.trim();
+          if (postal != null) selectedLocation = postal;
+        });
+        _refreshSetupErrors();
+        unawaited(_pinArea(picked.trim(), postal));
+      },
+    );
+  }
+
+  Future<void> _pinArea(String area, LatLng? postal) async {
+    final point = await findAreaPoint(
+      area: area,
+      city: city!,
+      state: state!,
+      listed: postal,
+    );
+    if (!mounted || areaController.text != area) return;
+    if (point != null) {
+      setState(() => selectedLocation = point);
+    } else if (postal == null) {
+      await _pinFromEnteredLocation();
     }
   }
 
@@ -452,18 +518,24 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ? place.locality
                   : place.subAdministrativeArea)
               ?.trim();
-      if (detectedState != null &&
-          detectedState.isNotEmpty &&
-          state != detectedState) {
+      // The map only fills what is still empty: moving the pin does not
+      // rewrite what was picked.
+      if (state == null &&
+          detectedState != null &&
+          states.contains(detectedState)) {
         await _loadCities(detectedState);
       }
       if (!mounted) return;
       setState(() {
-        if (detectedCity != null && detectedCity.isNotEmpty) {
+        if (city == null &&
+            detectedCity != null &&
+            cities.contains(detectedCity)) {
           city = detectedCity;
         }
-        final area = place.subLocality?.trim() ?? place.thoroughfare?.trim();
-        if (area != null && area.isNotEmpty) areaController.text = area;
+        final area = (place.subLocality ?? '').trim();
+        if (city != null && areaController.text.isEmpty && area.isNotEmpty) {
+          areaController.text = area;
+        }
       });
       _refreshSetupErrors();
     } catch (_) {
@@ -509,7 +581,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } else if (step == 2 && (state == null || city == null)) {
       error = 'Select your state and city.';
     } else if (step == 2 && areaController.text.trim().isEmpty) {
-      error = 'Enter your area or locality.';
+      error = 'Select your area or locality.';
     } else if (step == 3 && selectedTrades.isEmpty) {
       error = 'Select at least one skill you hire for.';
     }
@@ -546,7 +618,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       missing.add(const _SetupError(2, 'Choose your city.'));
     }
     if (areaController.text.trim().isEmpty) {
-      missing.add(const _SetupError(2, 'Enter your area or locality.'));
+      missing.add(const _SetupError(2, 'Select your area or locality.'));
     }
     return missing;
   }
@@ -635,10 +707,30 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         return;
       }
     }
+    // Someone hiring for their own home verifies with a personal and a
+    // residence proof: "Verify & Finish" used to finish without either.
+    // "Skip for now" still finishes without them.
+    final needsProofs = finish && hiringAs == 'individual';
     setState(() {
       loading = true;
       finishingVerification = finish;
     });
+    var proofsSent = false;
+    if (needsProofs) {
+      final sent = await _proofsSent();
+      if (!mounted) return;
+      if (sent == null) {
+        setState(() {
+          loading = false;
+          finishingVerification = false;
+        });
+        return;
+      }
+      proofsSent = sent;
+    }
+    // Without proofs yet, the answers are saved unfinished first:
+    // Verification reads who is hiring from the profile.
+    final finishNow = finish && (!needsProofs || proofsSent);
     final success = await AppScope.of(context).profile.save({
       'name': nameController.text.trim(),
       'company_name': companyController.text.trim(),
@@ -655,12 +747,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'city': city,
       if (selectedLocation != null) 'latitude': selectedLocation!.latitude,
       if (selectedLocation != null) 'longitude': selectedLocation!.longitude,
-      if (finish) 'finish': true,
-      'address': [
-        'Area: ${areaController.text.trim()}',
-        if (addressController.text.trim().isNotEmpty)
-          addressController.text.trim(),
-      ].join(', '),
+      if (finishNow) 'finish': true,
+      'area': areaController.text.trim(),
+      'address': addressController.text.trim(),
       if (finish && gstinController.text.trim().isNotEmpty)
         'gstin': _normalizedTaxId(gstinController.text),
       // The PAN field was shown but never sent, so a PAN-only business
@@ -709,10 +798,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
       return;
     }
+    if (needsProofs && !proofsSent) {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const KycScreen()));
+      if (!mounted) return;
+      final sent = await _proofsSent();
+      if (!mounted) return;
+      if (sent == true) {
+        await _saveAndFinish(finish: true);
+      } else if (sent == false) {
+        setState(() => step = 4);
+        _showSetupErrors(const [
+          'Add your personal proof and residence proof to Verify & Finish, or tap Skip for now.',
+        ]);
+      }
+      return;
+    }
     unawaited(MetaAnalytics.instance.registrationCompleted());
     await _clearDraft();
     if (!mounted) return;
-    if (openKyc) {
+    if (openKyc && !needsProofs) {
       await Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const KycScreen()));
@@ -723,6 +829,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       MaterialPageRoute(builder: (_) => const MainShell()),
       (_) => false,
     );
+  }
+
+  /// Whether the proofs are with us (under review or approved); also true
+  /// while verification is switched off. Null when it could not be checked.
+  Future<bool?> _proofsSent() async {
+    try {
+      final response = await AppScope.of(context).api.kyc();
+      final kyc = response['kyc'];
+      return kyc is Map &&
+          const {'pending', 'verified'}.contains('${kyc['status']}');
+    } on ApiException catch (error) {
+      if (error.code == 'verification_disabled') return true;
+      if (mounted) _message(error.message);
+    } catch (error) {
+      if (mounted) _message(errorText(error));
+    }
+    return null;
   }
 
   Future<void> _useAnotherNumber() async {
@@ -1014,7 +1137,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       title: 'Select city',
                       values: cities,
                       onSelected: (value) {
-                        setState(() => city = value);
+                        setState(() {
+                          if (value != city) areaController.clear();
+                          city = value;
+                        });
                         _refreshSetupErrors();
                         unawaited(_pinFromEnteredLocation());
                       },
@@ -1022,11 +1148,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ),
             const SizedBox(height: 16),
             const _FieldLabel('Area / locality *'),
-            _Input(
-              hint: 'e.g. Sector 45, Andheri West',
-              controller: areaController,
-              onChanged: (_) => _refreshSetupErrors(),
-              onSubmitted: (_) => _pinFromEnteredLocation(),
+            _SelectBox(
+              hint: areaController.text.isNotEmpty
+                  ? areaController.text
+                  : _areasLoading
+                  ? 'Loading...'
+                  : 'Select area',
+              onTap: city == null
+                  ? () => _message('Select a city first.')
+                  : _areasLoading
+                  ? () {}
+                  : _chooseArea,
             ),
             const SizedBox(height: 16),
             const _FieldLabel('Address / landmark (optional)'),
@@ -1036,7 +1168,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             SizedBox(
               height: 150,
               child: LocationMap(
-                key: ValueKey(selectedLocation),
                 initialLocation:
                     selectedLocation ?? const LatLng(13.0827, 80.2707),
                 hasSelection: selectedLocation != null,
@@ -1395,8 +1526,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     required String title,
     required List<String> values,
     required ValueChanged<String> onSelected,
+    bool allowCustom = false,
   }) async {
-    if (values.isEmpty) {
+    if (values.isEmpty && !allowCustom) {
       _message(
         referenceLoading ? 'Options are loading.' : 'No options were found.',
       );
@@ -1406,6 +1538,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       context,
       title: title,
       values: values,
+      allowCustom: allowCustom,
     );
     if (value != null) onSelected(value);
   }
@@ -1492,7 +1625,6 @@ class _Input extends StatelessWidget {
     this.controller,
     this.maxLength,
     this.capitalLetters = false,
-    this.onSubmitted,
     this.onChanged,
     this.focusNode,
     this.inputFormatters,
@@ -1502,7 +1634,6 @@ class _Input extends StatelessWidget {
   final TextEditingController? controller;
   final int? maxLength;
   final bool capitalLetters;
-  final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
   final List<TextInputFormatter>? inputFormatters;
@@ -1521,7 +1652,6 @@ class _Input extends StatelessWidget {
       textCapitalization: capitalLetters
           ? TextCapitalization.characters
           : TextCapitalization.none,
-      onSubmitted: onSubmitted,
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hint,

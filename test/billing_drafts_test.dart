@@ -177,9 +177,18 @@ void main() {
     'city': 'Gurugram',
     'wage_min': 800,
     'vacancies': 2,
+    'area': 'Sadar Bazar',
+    'contact_name': 'Ramesh',
+    'contact_designation': 'Owner',
+    'contact_phone': '9876543210',
+    'contact_company': 'Ramesh Builders',
+    'contact_email': 'hr@ramesh.in',
+    'contact_address': '12 MG Road, Gurugram 122001',
     'contact_mode': 'apply',
     'status': 'draft',
     'is_draft': true,
+    // Live once, so its contact email is already proved.
+    'published_at': '2026-09-28T09:00:00Z',
   });
   testWidgets(
     'editing a live job keeps it live and saves with PUT',
@@ -201,9 +210,17 @@ void main() {
         'city': 'Gurugram',
         'wage_min': 800,
         'vacancies': 2,
+        'area': 'Sadar Bazar',
+        'contact_name': 'Ramesh',
+        'contact_designation': 'Owner',
+        'contact_phone': '9876543210',
+        'contact_company': 'Ramesh Builders',
+        'contact_email': 'hr@ramesh.in',
+        'contact_address': '12 MG Road, Gurugram 122001',
         'contact_mode': 'apply',
         'status': 'active',
         'is_draft': false,
+        'published_at': '2026-09-28T09:00:00Z',
       });
       await tester.pumpWidget(harness(api, PostJobScreen(job: live)));
       await tester.pumpAndSettle();
