@@ -345,7 +345,7 @@ void main() {
 
     expect(saved, isFalse);
     expect(
-      find.textContaining('Verify this email with the code we send to it.'),
+      find.textContaining('Verify your email using the code we sent.'),
       findsWidgets,
     );
   });

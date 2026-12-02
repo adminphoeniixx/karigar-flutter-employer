@@ -2111,7 +2111,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
           const SizedBox(height: 8),
           Text(
             _matches.isEmpty
-                ? 'Karigars who fit see your job in their feed and get its alert once it is live.'
+                ? 'Once posted, matching Karigars will see this job in their feed and get an alert.'
                 : 'These karigars get your job in their feed and alerts once it is live.',
             style: const TextStyle(color: AppColors.muted, height: 1.35),
           ),
@@ -4523,7 +4523,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       if (!looksLikeEmail(contactEmailController.text)) {
         errors['email'] = 'Enter a valid contact email.';
       } else if (!_emailVerified) {
-        errors['email'] = 'Verify this email with the code we send to it.';
+        errors['email'] = 'Verify your email using the code we sent.';
       }
       if (contactAddressController.text.trim().isEmpty) {
         errors['companyAddress'] = 'Enter the company’s complete address.';
