@@ -2451,104 +2451,104 @@ class _PostJobScreenState extends State<PostJobScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 14),
-      _wizardCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                _HeadingIcon(LucideIcons.userRound),
-                SizedBox(width: 10),
-                Text(
-                  'Contact person',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const _Label('Name', required: true),
-            _Input(
-              hint: 'e.g. Ramesh Kumar',
-              controller: contactNameController,
-              errorText: _fieldErrors['contactName'],
-              onChanged: (_) => _clearError('contactName'),
-            ),
-            const SizedBox(height: 12),
-            const _Label('Designation', required: true),
-            _Input(
-              hint: 'e.g. Supervisor',
-              controller: contactDesignationController,
-              errorText: _fieldErrors['designation'],
-              onChanged: (_) =>
-                  setState(() => _fieldErrors.remove('designation')),
-            ),
-            const SizedBox(height: 8),
-            _singleChips(
-              const ['Owner', 'Manager', 'Supervisor', 'HR'],
-              contactDesignationController.text,
-              (value) => setState(() {
-                contactDesignationController.text = value;
-                _fieldErrors.remove('designation');
-              }),
-            ),
-            const SizedBox(height: 12),
-            _Label(
-              contact == 'Apply in the app'
-                  ? 'Contact number'
-                  : 'Number karigars will call',
-              required: true,
-            ),
-            _Input(
-              hint: '98765 43210',
-              controller: contactPhoneController,
-              number: true,
-              maxLength: 10,
-              errorText: _fieldErrors['phone'],
-              onChanged: (_) => _clearError('phone'),
-            ),
-            const SizedBox(height: 12),
-            const _Label('Company name', required: true),
-            _Input(
-              hint: 'e.g. Sri Sai Textiles',
-              controller: contactCompanyController,
-              errorText: _fieldErrors['company'],
-              onChanged: (_) => _clearError('company'),
-            ),
-            const SizedBox(height: 12),
-            const _Label('Email', required: true),
-            ContactEmailField(
-              controller: contactEmailController,
-              verifiedEmail: _verifiedEmail,
-              errorText: _fieldErrors['email'],
-              onVerified: (email) => setState(() {
-                _verifiedEmail = email;
-                _fieldErrors.remove('email');
-              }),
-            ),
-            const SizedBox(height: 12),
-            const _Label('Company’s complete address', required: true),
-            _Input(
-              hint: 'Building, street, area, city and PIN code',
-              controller: contactAddressController,
-              lines: 3,
-              errorText: _fieldErrors['companyAddress'],
-              onChanged: (_) => _clearError('companyAddress'),
-            ),
-            if (_savedCompany != null)
-              TextButton.icon(
-                onPressed: _useBusinessProfile,
-                icon: const Icon(LucideIcons.building2, size: 16),
-                label: const Text('Fill from my business profile'),
+      // Apply in the app shows no contact: the sign-up details stand, so
+      // the employer is not asked for them (tester, 2 Dec).
+      if (contact != 'Apply in the app') ...[
+        const SizedBox(height: 14),
+        _wizardCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  _HeadingIcon(LucideIcons.userRound),
+                  SizedBox(width: 10),
+                  Text(
+                    'Contact person',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ],
               ),
-            _Hint(
-              contact == 'Apply in the app'
-                  ? 'Karigars don’t see these details on an apply-only job.'
-                  : 'These contact details show on the job post.',
-            ),
-          ],
+              const SizedBox(height: 16),
+              const _Label('Name', required: true),
+              _Input(
+                hint: 'e.g. Ramesh Kumar',
+                controller: contactNameController,
+                errorText: _fieldErrors['contactName'],
+                onChanged: (_) => _clearError('contactName'),
+              ),
+              const SizedBox(height: 12),
+              const _Label('Designation', required: true),
+              _Input(
+                hint: 'e.g. Supervisor',
+                controller: contactDesignationController,
+                errorText: _fieldErrors['designation'],
+                onChanged: (_) =>
+                    setState(() => _fieldErrors.remove('designation')),
+              ),
+              const SizedBox(height: 8),
+              _singleChips(
+                const ['Owner', 'Manager', 'Supervisor', 'HR'],
+                contactDesignationController.text,
+                (value) => setState(() {
+                  contactDesignationController.text = value;
+                  _fieldErrors.remove('designation');
+                }),
+              ),
+              const SizedBox(height: 12),
+              _Label(
+                contact == 'Apply in the app'
+                    ? 'Contact number'
+                    : 'Number karigars will call',
+                required: true,
+              ),
+              _Input(
+                hint: '98765 43210',
+                controller: contactPhoneController,
+                number: true,
+                maxLength: 10,
+                errorText: _fieldErrors['phone'],
+                onChanged: (_) => _clearError('phone'),
+              ),
+              const SizedBox(height: 12),
+              const _Label('Company name', required: true),
+              _Input(
+                hint: 'e.g. Sri Sai Textiles',
+                controller: contactCompanyController,
+                errorText: _fieldErrors['company'],
+                onChanged: (_) => _clearError('company'),
+              ),
+              const SizedBox(height: 12),
+              const _Label('Email', required: true),
+              ContactEmailField(
+                controller: contactEmailController,
+                verifiedEmail: _verifiedEmail,
+                errorText: _fieldErrors['email'],
+                onVerified: (email) => setState(() {
+                  _verifiedEmail = email;
+                  _fieldErrors.remove('email');
+                }),
+              ),
+              const SizedBox(height: 12),
+              const _Label('Company’s complete address', required: true),
+              _Input(
+                hint: 'Building, street, area, city and PIN code',
+                controller: contactAddressController,
+                lines: 3,
+                errorText: _fieldErrors['companyAddress'],
+                onChanged: (_) => _clearError('companyAddress'),
+              ),
+              if (_savedCompany != null)
+                TextButton.icon(
+                  onPressed: _useBusinessProfile,
+                  icon: const Icon(LucideIcons.building2, size: 16),
+                  label: const Text('Fill from my business profile'),
+                ),
+              const _Hint('These contact details show on the job post.'),
+            ],
+          ),
         ),
-      ),
+      ],
       const SizedBox(height: 14),
       _wizardCard(
         child: Column(
@@ -4505,7 +4505,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             'Write a short description, or tap “Write with AI”.';
       }
     }
-    if (step == 3) {
+    if (step == 3 && contact != 'Apply in the app') {
       if (contactNameController.text.trim().isEmpty) {
         errors['contactName'] = 'Enter the contact person’s name.';
       }

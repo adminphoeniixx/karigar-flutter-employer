@@ -13,6 +13,7 @@ import 'package:employer_kariger_app/core/theme.dart';
 import 'package:employer_kariger_app/models/api_models.dart';
 import 'package:employer_kariger_app/screens/dashboard/main_shell.dart';
 import 'package:employer_kariger_app/screens/jobs/job_manage_screen.dart';
+import 'package:employer_kariger_app/screens/jobs/ai_credits_screen.dart';
 import 'package:employer_kariger_app/screens/jobs/applicant_features_screen.dart';
 import 'package:employer_kariger_app/screens/jobs/jobs_screen.dart';
 import 'package:employer_kariger_app/screens/jobs/post_job_screen.dart';
@@ -71,6 +72,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _message(String value) => ScaffoldMessenger.of(
     context,
   ).showSnackBar(SnackBar(content: Text(value)));
+
+  /// To the AI credit packs; the balance is fresh on return.
+  Future<void> _openAiCredits() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const AiCreditsScreen()),
+    );
+    if (mounted) _refresh();
+  }
 
   void _openProfile() => Navigator.push(
     context,
@@ -471,21 +481,52 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  _DatabaseCard(
-                    title: (data?.database.title ?? 'Karigar Database')
-                        .replaceAll('Worker', 'Karigar')
-                        .replaceAll('worker', 'karigar'),
-                    subtitle:
-                        data?.database.subtitle ??
-                        'Buy a database plan to see karigar numbers',
-                    cta: data?.database.cta ?? 'Buy Database',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PlansScreen(focusDatabase: true),
+                  // One card for the plan: days left, job posts and
+                  // unlocks left, and the AI credit balance with its Buy
+                  // button (user, 2 Dec).
+                  if (data?.plan != null)
+                    _PlanCard(
+                      plan: data!.plan!,
+                      aiCredits: data.aiCredits,
+                      onPlans: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const PlansScreen()),
+                      ),
+                      onBuyCredits: _openAiCredits,
+                    )
+                  else ...[
+                    _DatabaseCard(
+                      title: (data?.database.title ?? 'Karigar Database')
+                          .replaceAll('Worker', 'Karigar')
+                          .replaceAll('worker', 'karigar'),
+                      subtitle:
+                          data?.database.subtitle ??
+                          'Buy a database plan to see karigar numbers',
+                      cta: data?.database.cta ?? 'Buy Database',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              const PlansScreen(focusDatabase: true),
+                        ),
                       ),
                     ),
-                  ),
+                    if (data?.aiCredits != null) ...[
+                      const SizedBox(height: 10),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: _AiCreditsLine(
+                            credits: data!.aiCredits!,
+                            onBuy: _openAiCredits,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                   if (data?.verificationEnabled == true &&
                       data?.profile?.verified != true) ...[
                     const SizedBox(height: 10),
@@ -810,6 +851,287 @@ class _StatStrip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The plan at a glance: how long it runs, job posts and contact unlocks
+/// left, and the AI credit balance.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.plan,
+    required this.aiCredits,
+    required this.onPlans,
+    required this.onBuyCredits,
+  });
+  final CurrentPlan plan;
+  final AiCreditBalance? aiCredits;
+  final VoidCallback onPlans, onBuyCredits;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final days = plan.daysLeft;
+    final ending = days != null && days <= 5;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final ends = plan.endsAt?.toLocal();
+    final endDate = ends == null
+        ? null
+        : '${ends.day} ${months[ends.month - 1]}';
+    final when = [
+      if (days != null)
+        days == 0 ? 'Ends today' : '$days ${days == 1 ? 'day' : 'days'} left',
+      if (endDate != null) plan.renews ? 'renews $endDate' : 'ends $endDate',
+    ].join(' · ');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? colors.primary.withValues(alpha: .18)
+                        : AppColors.brand50,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    LucideIcons.crown,
+                    color: AppColors.primary,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        plan.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (when.isNotEmpty)
+                        Text(
+                          when,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: ending
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: ending
+                                ? AppColors.rose
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: onPlans,
+                  child: Text(ending ? 'Renew' : 'View plans'),
+                ),
+              ],
+            ),
+            if (plan.jobPosts != null || plan.unlocks != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (plan.jobPosts != null)
+                    Expanded(
+                      child: _Allowance(
+                        icon: LucideIcons.briefcase,
+                        label: 'Job posts',
+                        allowance: plan.jobPosts!,
+                      ),
+                    ),
+                  if (plan.jobPosts != null && plan.unlocks != null)
+                    const SizedBox(width: 8),
+                  if (plan.unlocks != null)
+                    Expanded(
+                      child: _Allowance(
+                        icon: LucideIcons.lockOpen,
+                        label: 'Contact unlocks',
+                        allowance: plan.unlocks!,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (aiCredits != null) ...[
+              const SizedBox(height: 8),
+              Divider(height: 1, color: colors.outlineVariant),
+              const SizedBox(height: 8),
+              _AiCreditsLine(credits: aiCredits!, onBuy: onBuyCredits),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "2 left · 1 of 3 used" with a bar, for one allowance of the plan.
+class _Allowance extends StatelessWidget {
+  const _Allowance({
+    required this.icon,
+    required this.label,
+    required this.allowance,
+  });
+  final IconData icon;
+  final String label;
+  final PlanAllowance allowance;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final none = allowance.remaining <= 0;
+    final share = allowance.limit <= 0
+        ? 0.0
+        : (allowance.used / allowance.limit).clamp(0.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 13, color: colors.onSurfaceVariant),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${allowance.remaining} left',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: none ? AppColors.rose : null,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${allowance.used}/${allowance.limit} used',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: share,
+              minHeight: 4,
+              backgroundColor: colors.outlineVariant.withValues(alpha: .5),
+              color: none ? AppColors.rose : AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The AI call credit balance with a button to the credit packs.
+class _AiCreditsLine extends StatelessWidget {
+  const _AiCreditsLine({required this.credits, required this.onBuy});
+  final AiCreditBalance credits;
+  final VoidCallback onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(
+          LucideIcons.sparkles,
+          size: 18,
+          color: credits.low ? AppColors.rose : AppColors.primary,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${credits.available} AI credits',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: credits.low ? AppColors.rose : null,
+                ),
+              ),
+              Text(
+                credits.low
+                    ? 'Running low · about ${credits.minutes} min of AI calls'
+                    : 'About ${credits.minutes} min of AI calls',
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 34,
+          child: FilledButton.icon(
+            onPressed: onBuy,
+            icon: const Icon(LucideIcons.plus, size: 15),
+            label: const Text('Buy credits'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

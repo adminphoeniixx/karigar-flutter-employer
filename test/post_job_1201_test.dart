@@ -294,6 +294,7 @@ void main() {
       PostJobScreen(
         job: EmployerJob.fromJson(
           job({
+            'contact_mode': 'both',
             'contact_name': '',
             'contact_designation': '',
             'contact_phone': '',
@@ -331,7 +332,12 @@ void main() {
       tester,
       PostJobScreen(
         job: EmployerJob.fromJson(
-          job({'status': 'draft', 'is_draft': true, 'published_at': null}),
+          job({
+            'contact_mode': 'call',
+            'status': 'draft',
+            'is_draft': true,
+            'published_at': null,
+          }),
         ),
       ),
       (request) => saved = saved || request.method == 'PUT',
@@ -348,5 +354,34 @@ void main() {
       find.textContaining('Verify your email using the code we sent.'),
       findsWidgets,
     );
+  });
+
+  testWidgets('apply in the app asks for no contact details', (tester) async {
+    var saved = false;
+    await openForm(
+      tester,
+      PostJobScreen(
+        job: EmployerJob.fromJson(
+          job({
+            'contact_name': '',
+            'contact_designation': '',
+            'contact_phone': '',
+            'contact_company': '',
+            'contact_email': '',
+            'contact_address': '',
+          }),
+        ),
+      ),
+      (request) => saved = saved || request.method == 'PUT',
+    );
+    for (var step = 0; step < 3; step++) {
+      await next(tester);
+    }
+
+    expect(find.text('Contact person'), findsNothing);
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isTrue);
   });
 }

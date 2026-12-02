@@ -594,9 +594,19 @@ class DashboardData {
     this.verificationEnabled = false,
     this.workerVerificationEnabled = true,
     this.hiringPaused = false,
+    this.plan,
+    this.aiCredits,
   });
   factory DashboardData.fromJson(Json json) => DashboardData(
     hiringPaused: json['hiring_paused'] == true,
+    plan: json['plan'] is Map
+        ? CurrentPlan.fromJson(Map<String, dynamic>.from(json['plan']))
+        : null,
+    aiCredits: json['ai_credits'] is Map
+        ? AiCreditBalance.fromJson(
+            Map<String, dynamic>.from(json['ai_credits']),
+          )
+        : null,
     greeting: '${json['greeting'] ?? ''}',
     stats: json['stats'] is Map
         ? Map<String, dynamic>.from(json['stats'])
@@ -635,8 +645,76 @@ class DashboardData {
   /// applications until it is renewed.
   final bool hiringPaused;
 
+  /// The plan running now, for the home "My plan" card; null without one.
+  final CurrentPlan? plan;
+
+  /// The AI call credit balance; null while AI calls are free.
+  final AiCreditBalance? aiCredits;
+
   int get unreadNotifications => asInt(stats['unread_notifications']);
   int get unreadMessages => asInt(stats['unread_messages']);
+}
+
+/// One allowance of a plan: how many it gives, used and left this period.
+class PlanAllowance {
+  const PlanAllowance({
+    required this.limit,
+    required this.used,
+    required this.remaining,
+  });
+  static PlanAllowance? fromJson(dynamic value) => value is Map
+      ? PlanAllowance(
+          limit: asInt(value['limit']),
+          used: asInt(value['used']),
+          remaining: asInt(value['remaining']),
+        )
+      : null;
+  final int limit, used, remaining;
+}
+
+/// The plan the account holds now, as GET /employer/dashboard `plan` gives it.
+class CurrentPlan {
+  const CurrentPlan({
+    required this.name,
+    this.endsAt,
+    this.daysLeft,
+    this.renews = true,
+    this.jobPosts,
+    this.unlocks,
+  });
+  factory CurrentPlan.fromJson(Json json) => CurrentPlan(
+    name: '${json['name'] ?? 'Plan'}',
+    endsAt: DateTime.tryParse('${json['ends_at'] ?? ''}'),
+    daysLeft: json['days_left'] == null ? null : asInt(json['days_left']),
+    renews: json['renews'] != false,
+    jobPosts: PlanAllowance.fromJson(json['job_posts']),
+    unlocks: PlanAllowance.fromJson(json['unlocks']),
+  );
+  final String name;
+  final DateTime? endsAt;
+  final int? daysLeft;
+
+  /// False once cancelled: the plan runs to [endsAt] and stops there.
+  final bool renews;
+
+  /// Null when the plan does not limit them.
+  final PlanAllowance? jobPosts, unlocks;
+}
+
+/// The AI call credit balance on the home screen.
+class AiCreditBalance {
+  const AiCreditBalance({
+    required this.available,
+    required this.minutes,
+    this.low = false,
+  });
+  factory AiCreditBalance.fromJson(Json json) => AiCreditBalance(
+    available: asInt(json['available']),
+    minutes: asInt(json['minutes']),
+    low: json['low'] == true,
+  );
+  final int available, minutes;
+  final bool low;
 }
 
 /// The word for an application stage (pending, shortlisted, interview,
