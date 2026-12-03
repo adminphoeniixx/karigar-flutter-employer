@@ -351,7 +351,9 @@ class _ContactsViewState extends State<ContactsView> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${usage['used'] ?? 0} used this cycle (${usage['used_database'] ?? 0} database, ${usage['used_applicants'] ?? 0} applicants)',
+                          // Applicants are never unlocked, so the split
+                          // "(3 database, 0 applicants)" was noise.
+                          '${usage['used'] ?? 0} used this cycle',
                         ),
                         Text(
                           '${usage['remaining'] ?? 'Unlimited'} unlocks left',

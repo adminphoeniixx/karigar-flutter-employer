@@ -88,6 +88,14 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
   Future<void> _unlock() async {
     final action = widget.onUnlock;
     if (busy || (action == null && widget.profileId == null)) return;
+    // Applicants' numbers are free; a database karigar costs an unlock.
+    if (action == null) {
+      final sure = await confirmUnlock(
+        context,
+        name: profile?.name ?? widget.worker.name,
+      );
+      if (!sure || !mounted) return;
+    }
     setState(() => busy = true);
     try {
       String? value;
@@ -98,6 +106,14 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
           context,
         ).api.unlockWorker(widget.profileId!);
         value = (result['worker'] as Map?)?['phone']?.toString();
+        final left = (result['unlocks'] as Map?)?['plan_remaining'];
+        if (mounted && value?.isNotEmpty == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(unlockedText(left is num ? left.toInt() : null)),
+            ),
+          );
+        }
       }
       if (mounted) {
         setState(() {
@@ -112,6 +128,109 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// Set once the employer turns the karigar down or restores them here.
+  bool? _rejectedNow;
+  bool get _rejected => _rejectedNow ?? profile?.rejected == true;
+  bool _acting = false;
+
+  /// Not interested / Restore, as on the list card (the profile had neither).
+  Future<void> _toggleReject() async {
+    final id = widget.profileId;
+    if (id == null || _acting) return;
+    setState(() => _acting = true);
+    try {
+      final api = AppScope.of(context).api;
+      final rejected = _rejected;
+      if (rejected) {
+        await api.restoreWorker(id);
+      } else {
+        await api.rejectWorker(id);
+      }
+      if (!mounted) return;
+      setState(() => _rejectedNow = !rejected);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            rejected
+                ? 'Back in Find.'
+                : 'Moved to Rejected. You can restore it there.',
+          ),
+        ),
+      );
+    } catch (exception) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(exception))));
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  /// Invites the karigar to one of the employer's live jobs.
+  Future<void> _invite() async {
+    final userId = profile?.userId ?? widget.workerUserId;
+    if (userId == null || _acting) return;
+    setState(() => _acting = true);
+    try {
+      final api = AppScope.of(context).api;
+      final jobs = await api.jobs(status: 'active');
+      if (!mounted) return;
+      if (jobs.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Post a job first, then invite karigars to it.'),
+          ),
+        );
+        return;
+      }
+      final job = jobs.length == 1
+          ? jobs.first
+          : await showModalBottomSheet<EmployerJob>(
+              context: context,
+              showDragHandle: true,
+              builder: (sheetContext) => SafeArea(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Text(
+                        'Invite to which job?',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    for (final job in jobs)
+                      ListTile(
+                        title: Text(job.title),
+                        subtitle: Text(job.locationLabel),
+                        onTap: () => Navigator.pop(sheetContext, job),
+                      ),
+                  ],
+                ),
+              ),
+            );
+      if (job == null || !mounted) return;
+      await api.invite(job.id, userId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Invited to “${job.title}”.')));
+    } catch (exception) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(exception))));
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
     }
   }
 
@@ -241,7 +360,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                   ],
                                 ),
                                 Text(
-                                  '$displayTrade · $displayExperience yrs experience',
+                                  '$displayTrade · ${yrs(displayExperience)} experience',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 13.5,
@@ -402,6 +521,37 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                           ),
                         ),
                       ),
+                      // The list card had these; the profile only had
+                      // Unlock.
+                      if (widget.profileId != null && profile != null) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.tonalIcon(
+                                onPressed: _acting ? null : _invite,
+                                icon: const Icon(LucideIcons.send, size: 17),
+                                label: const Text('Invite to job'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _acting ? null : _toggleReject,
+                                icon: Icon(
+                                  _rejected
+                                      ? LucideIcons.undo2
+                                      : LucideIcons.thumbsDown,
+                                  size: 17,
+                                ),
+                                label: Text(
+                                  _rejected ? 'Restore' : 'Not interested',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SectionTitle('About'),
                       Card(
                         elevation: 0,
@@ -445,7 +595,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                     child: _InfoTile(
                                       icon: LucideIcons.briefcaseBusiness,
                                       label: 'Experience',
-                                      value: '$displayExperience years',
+                                      value: yearsText(displayExperience),
                                     ),
                                   ),
                                   const SizedBox(width: 12),

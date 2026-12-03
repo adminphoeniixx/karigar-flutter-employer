@@ -342,7 +342,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                context.tr('Welcome back 👋'),
+                // "Welcome back" on the very first open read wrong.
+                context.tr(
+                  AppScope.of(context).dashboard.data?.stats['first_day'] ==
+                          true
+                      ? 'Welcome 👋'
+                      : 'Welcome back 👋',
+                ),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -531,6 +537,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       data?.profile?.verified != true) ...[
                     const SizedBox(height: 10),
                     _VerifyCard(
+                      status: '${data?.stats['kyc_status'] ?? 'not_started'}',
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const KycScreen()),
@@ -548,6 +555,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  if ((data?.applicants ?? const []).isEmpty)
+                    _EmptyLine(
+                      (data?.jobs ?? const []).isEmpty
+                          ? 'Post a job and the karigars who apply show up here.'
+                          : 'No applicants yet. Matching karigars got your job alert.',
+                    ),
                   ...(data?.applicants ?? const []).map((applicant) {
                     final profile = applicant.worker;
                     final worker = Worker(
@@ -607,6 +620,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  if ((data?.jobs ?? const []).isEmpty)
+                    const _EmptyLine(
+                      'No live jobs. Tap Post Job above to reach karigars near you.',
+                    ),
                   ...(data?.jobs ?? const []).take(2).map((item) {
                     final job = router.jobCard(item);
                     return Padding(
@@ -894,8 +911,16 @@ class _PlanCard extends StatelessWidget {
         : '${ends.day} ${months[ends.month - 1]}';
     final when = [
       if (days != null)
-        days == 0 ? 'Ends today' : '$days ${days == 1 ? 'day' : 'days'} left',
-      if (endDate != null) plan.renews ? 'renews $endDate' : 'ends $endDate',
+        days == 0
+            ? context.tr('Ends today')
+            : context.trArgs(
+                days == 1 ? '{count} day left' : '{count} days left',
+                {'count': '$days'},
+              ),
+      if (endDate != null)
+        context.trArgs(plan.renews ? 'renews {date}' : 'ends {date}', {
+          'date': endDate,
+        }),
     ].join(' · ');
     return Card(
       child: Padding(
@@ -954,7 +979,7 @@ class _PlanCard extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: onPlans,
-                  child: Text(ending ? 'Renew' : 'View plans'),
+                  child: Text(context.tr(ending ? 'Renew' : 'View plans')),
                 ),
               ],
             ),
@@ -1029,7 +1054,7 @@ class _Allowance extends StatelessWidget {
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  label,
+                  context.tr(label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1046,7 +1071,9 @@ class _Allowance extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                '${allowance.remaining} left',
+                context.trArgs('{count} left', {
+                  'count': '${allowance.remaining}',
+                }),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -1055,7 +1082,10 @@ class _Allowance extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '${allowance.used}/${allowance.limit} used',
+                context.trArgs('{used}/{limit} used', {
+                  'used': '${allowance.used}',
+                  'limit': '${allowance.limit}',
+                }),
                 style: TextStyle(
                   fontSize: 10.5,
                   color: colors.onSurfaceVariant,
@@ -1093,7 +1123,9 @@ class _AiCreditsLine extends StatelessWidget {
         Icon(
           LucideIcons.sparkles,
           size: 18,
-          color: credits.low ? AppColors.rose : AppColors.primary,
+          color: credits.low && credits.available > 0
+              ? AppColors.rose
+              : AppColors.primary,
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -1101,17 +1133,30 @@ class _AiCreditsLine extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${credits.available} AI credits',
+                context.trArgs('{count} AI credits', {
+                  'count': '${credits.available}',
+                }),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: credits.low ? AppColors.rose : null,
+                  color: credits.low && credits.available > 0
+                      ? AppColors.rose
+                      : null,
                 ),
               ),
               Text(
-                credits.low
-                    ? 'Running low · about ${credits.minutes} min of AI calls'
-                    : 'About ${credits.minutes} min of AI calls',
+                // Nothing bought yet is not "running low": say what the
+                // credits are for.
+                credits.available <= 0
+                    ? context.tr(
+                        'AI calls karigars for you. Buy credits to use it.',
+                      )
+                    : context.trArgs(
+                        credits.low
+                            ? 'Running low · about {minutes} min of AI calls'
+                            : 'About {minutes} min of AI calls',
+                        {'minutes': '${credits.minutes}'},
+                      ),
                 style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
               ),
             ],
@@ -1122,7 +1167,7 @@ class _AiCreditsLine extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onBuy,
             icon: const Icon(LucideIcons.plus, size: 15),
-            label: const Text('Buy credits'),
+            label: Text(context.tr('Buy credits')),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               shape: RoundedRectangleBorder(
@@ -1217,9 +1262,32 @@ class _DatabaseCard extends StatelessWidget {
   }
 }
 
+/// One muted line under an empty section: the headings sat over blank
+/// space.
+class _EmptyLine extends StatelessWidget {
+  const _EmptyLine(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      context.tr(text),
+      style: TextStyle(
+        fontSize: 13,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
 class _VerifyCard extends StatelessWidget {
-  const _VerifyCard({required this.onTap});
+  const _VerifyCard({required this.onTap, this.status = 'not_started'});
   final VoidCallback onTap;
+
+  /// not_started | pending | rejected: "Complete KYC" showed right after
+  /// the proofs were sent.
+  final String status;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1231,19 +1299,28 @@ class _VerifyCard extends StatelessWidget {
     ),
     child: Row(
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Complete KYC Verification',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                switch (status) {
+                  'pending' => 'KYC under review',
+                  'rejected' => 'KYC needs a fix',
+                  _ => 'Complete KYC Verification',
+                },
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              SizedBox(height: 3),
-              Text(
-                'Verified employers get 3x more applicants',
-                style: TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
+              const SizedBox(height: 3),
+              Text(switch (status) {
+                'pending' =>
+                  'We are checking your proofs, usually within a working day.',
+                'rejected' => 'Something in your proofs needs changing.',
+                _ => 'Verified employers get 3x more applicants',
+              }, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
             ],
           ),
         ),
@@ -1255,7 +1332,11 @@ class _VerifyCard extends StatelessWidget {
               minimumSize: const Size(64, 38),
               padding: const EdgeInsets.symmetric(horizontal: 14),
             ),
-            child: const Text('KYC'),
+            child: Text(switch (status) {
+              'pending' => 'View',
+              'rejected' => 'Fix',
+              _ => 'KYC',
+            }),
           ),
         ),
       ],

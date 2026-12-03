@@ -5,6 +5,43 @@ import '../core/api/api_exception.dart';
 import '../core/theme.dart';
 import '../screens/profile/plans_screen.dart';
 
+/// Asks before an unlock spends one of the plan's unlocks: it used to go
+/// straight away, with no word of what was left.
+Future<bool> confirmUnlock(
+  BuildContext context, {
+  required String name,
+  int? left,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Unlock ${name.trim().isEmpty ? 'this karigar' : name.trim()}’s number?',
+        ),
+        content: Text(
+          left == null
+              ? 'This uses one unlock from your plan.'
+              : 'This uses 1 of your $left ${left == 1 ? 'unlock' : 'unlocks'} left.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Unlock'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// "Number unlocked · 46 unlocks left".
+String unlockedText(int? left) => left == null
+    ? 'Number unlocked.'
+    : 'Number unlocked · $left ${left == 1 ? 'unlock' : 'unlocks'} left';
+
 Future<void> showContactError(BuildContext context, Object error) async {
   if (error is ApiException &&
       (error.code == 'no_plan' || error.code == 'unlock_limit_reached')) {

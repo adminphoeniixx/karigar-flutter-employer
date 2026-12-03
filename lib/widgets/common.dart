@@ -423,3 +423,9 @@ String formatKm(double km) {
 /// "Manager", "Recruiter": team roles arrive in lower case.
 String roleLabel(String role) =>
     role.isEmpty ? role : '${role[0].toUpperCase()}${role.substring(1)}';
+
+/// "1 yr" / "3 yrs": the cards said "1 yrs".
+String yrs(int years) => years == 1 ? '1 yr' : '$years yrs';
+
+/// "1 year" / "3 years": the profile said "1 years".
+String yearsText(int years) => years == 1 ? '1 year' : '$years years';

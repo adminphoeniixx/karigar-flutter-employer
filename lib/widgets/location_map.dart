@@ -15,11 +15,16 @@ class LocationMap extends StatefulWidget {
     this.onLocationChanged,
     this.initialZoom = 13,
     this.hasSelection = true,
+    this.showHint = true,
   });
 
   final LatLng initialLocation;
   final double initialZoom;
   final bool hasSelection;
+
+  /// The line under the map. Off where the screen says it itself: the job
+  /// form showed two lines and raw latitude / longitude.
+  final bool showHint;
   final ValueChanged<LatLng>? onLocationChanged;
 
   @override
@@ -196,18 +201,19 @@ class _LocationMapState extends State<LocationMap> {
             ),
           ),
         ),
-        const SizedBox(height: 7),
-        Text(
-          !_hasSelection
-              ? 'Tap the map to select a location'
-              : 'Selected: ${_selectedLocation.latitude.toStringAsFixed(5)}, '
-                    '${_selectedLocation.longitude.toStringAsFixed(5)}'
-                    '${_unlocked ? '' : ' · Tap the map to move the pin'}',
-          style: TextStyle(
-            fontSize: 11.5,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+        if (widget.showHint) const SizedBox(height: 7),
+        if (widget.showHint)
+          Text(
+            !_hasSelection
+                ? 'Tap the map to select a location'
+                : 'Selected: ${_selectedLocation.latitude.toStringAsFixed(5)}, '
+                      '${_selectedLocation.longitude.toStringAsFixed(5)}'
+                      '${_unlocked ? '' : ' · Tap the map to move the pin'}',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
       ],
     );
   }

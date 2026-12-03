@@ -93,19 +93,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _ => value,
   };
 
+  /// Until the reference list arrives: the platform's crafts, not
+  /// plumbing and driving (3 Dec QA).
   static const trades = [
-    'Plumbing',
-    'Electrical',
-    'Carpentry',
-    'Painting',
-    'Masonry',
-    'AC Repair',
-    'Welding',
-    'Driving',
-    'Housekeeping',
-    'Helper',
-    'Fabrication',
-    'Tiling',
+    'Tailoring',
+    'Kadhai / Embroidery',
+    'Bunai / Knitting',
+    'Weaving',
+    'Crochet',
+    'Pottery / Handmade Pots',
+    'Wood Carving',
+    'Handmade Jewellery',
+    'Electrician',
   ];
 
   /// Nothing is saved before the earlier answers are back on the form (they
@@ -764,7 +763,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         if (!mounted) return;
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => const KycScreen(businessType: 'individual'),
+            builder: (_) => KycScreen(
+              businessType: 'individual',
+              initialName: nameController.text.trim(),
+              initialAddress:
+                  [addressController.text, areaController.text, ?city, ?state]
+                      .map((part) => part.trim())
+                      .where((part) => part.isNotEmpty)
+                      .join(', '),
+            ),
           ),
         );
         if (!mounted) return;
@@ -982,7 +989,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             const _FieldLabel('Your full name *'),
             _Input(hint: 'e.g. Anil Sharma', controller: nameController),
             const SizedBox(height: 16),
-            const _FieldLabel('I am hiring as'),
+            const _FieldLabel('I am hiring as *'),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -998,6 +1005,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                   )
                   .toList(),
+            ),
+            // What the choice changes, said before it is made.
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                switch (hiringAs) {
+                  'individual' =>
+                    'For your own home or personal work. No company or GST needed; you verify with your Aadhaar and a proof of address.',
+                  'contractor' =>
+                    'You hire karigars for your clients\' work. Verify with your business PAN or GST.',
+                  _ =>
+                    'A shop, workshop, factory or company. Verify with your business PAN or GST.',
+                },
+                style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 12.5,
+                  height: 1.35,
+                ),
+              ),
             ),
             const SizedBox(height: 28),
             // The only way out of sign-up: a wrong number left people stuck.
@@ -1018,7 +1044,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             title: 'Tell us about your work',
             subtitle: 'This helps us show you the right workers.',
             children: [
-              const _FieldLabel('Type of work'),
+              const _FieldLabel('Type of work *'),
               ...individualWorkTypes.map((item) {
                 final name = '${item['name'] ?? item['label'] ?? ''}';
                 final skills = (item['skills'] as List? ?? const []).join(', ');
@@ -1033,10 +1059,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               }),
               if (individualWorkTypes.isEmpty)
                 ...[
-                  'Home Repair & Maintenance',
-                  'Construction & Renovation',
-                  'Household & Domestic Help',
-                  'Event & Personal Work',
+                  'Clothes & stitching',
+                  'Home decor & handicrafts',
+                  'Jewellery, bags & accessories',
+                  'Electrical & appliance repair',
                   'Other',
                 ].map(
                   (name) => Padding(
@@ -1774,19 +1800,25 @@ class _SelectChip extends StatelessWidget {
     borderRadius: BorderRadius.circular(20),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      // Solid when picked, as in the job form: the pale pink was hard to
+      // tell from unpicked.
       decoration: BoxDecoration(
-        color: selected ? AppColors.brand50 : Colors.white,
+        color: selected
+            ? AppColors.primary
+            : Theme.of(context).colorScheme.surface,
         border: Border.all(
-          color: selected ? AppColors.brand200 : AppColors.line,
+          color: selected ? AppColors.primary : AppColors.line,
         ),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         text,
         style: TextStyle(
-          color: selected ? AppColors.brandDark : AppColors.muted,
+          color: selected
+              ? Colors.white
+              : Theme.of(context).colorScheme.onSurface,
           fontSize: 13,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          fontWeight: FontWeight.w600,
         ),
       ),
     ),

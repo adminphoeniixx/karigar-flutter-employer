@@ -21,6 +21,32 @@ class AppStrings {
   }
 
   static const _employerHi = <String, String>{
+    'Welcome 👋': 'स्वागत है 👋',
+    'AI calls karigars for you. Buy credits to use it.':
+        'AI आपके लिए कारीगरों को कॉल करता है। इस्तेमाल के लिए क्रेडिट खरीदें।',
+    'Post a job and the karigars who apply show up here.':
+        'जॉब पोस्ट करें, आवेदन करने वाले कारीगर यहाँ दिखेंगे।',
+    'No applicants yet. Matching karigars got your job alert.':
+        'अभी कोई आवेदन नहीं। मिलते-जुलते कारीगरों को आपकी जॉब का अलर्ट गया है।',
+    'No live jobs. Tap Post Job above to reach karigars near you.':
+        'कोई लाइव जॉब नहीं। पास के कारीगरों तक पहुँचने के लिए ऊपर Post Job दबाएँ।',
+    'Applied to {count} similar job': '{count} मिलती-जुलती जॉब पर आवेदन किया',
+    'Applied to {count} similar jobs':
+        '{count} मिलती-जुलती जॉब्स पर आवेदन किया',
+    'Ends today': 'आज खत्म',
+    '{count} day left': '{count} दिन बाकी',
+    '{count} days left': '{count} दिन बाकी',
+    'renews {date}': '{date} को रिन्यू',
+    'ends {date}': '{date} को खत्म',
+    'Job posts': 'जॉब पोस्ट',
+    'Contact unlocks': 'कॉन्टैक्ट अनलॉक',
+    '{count} left': '{count} बाकी',
+    '{used}/{limit} used': '{used}/{limit} इस्तेमाल',
+    '{count} AI credits': '{count} AI क्रेडिट',
+    'Running low · about {minutes} min of AI calls':
+        'कम बचे हैं · लगभग {minutes} मिनट की AI कॉल',
+    'About {minutes} min of AI calls': 'लगभग {minutes} मिनट की AI कॉल',
+    'Buy credits': 'क्रेडिट खरीदें',
     'Karigar Database': 'कारीगर डेटाबेस',
     'Buy a database plan to see karigar numbers':
         'कारीगरों के नंबर देखने के लिए डेटाबेस प्लान लें',
@@ -191,6 +217,34 @@ class AppStrings {
   // actions in Roman Hindi. Text without a curated equivalent stays English,
   // so changing language never makes an action harder to understand.
   static const _hinglish = <String, String>{
+    'Welcome 👋': 'Swagat hai 👋',
+    'AI calls karigars for you. Buy credits to use it.':
+        'AI aapke liye karigaron ko call karta hai. Use karne ke liye credits khariden.',
+    'Post a job and the karigars who apply show up here.':
+        'Job post karein, apply karne wale karigar yahan dikhenge.',
+    'No applicants yet. Matching karigars got your job alert.':
+        'Abhi koi applicant nahi. Milte-julte karigaron ko job alert gaya hai.',
+    'No live jobs. Tap Post Job above to reach karigars near you.':
+        'Koi live job nahi. Paas ke karigaron tak pahunchne ke liye upar Post Job dabayein.',
+    'Applied to {count} similar job': '{count} milti-julti job par apply kiya',
+    'Applied to {count} similar jobs':
+        '{count} milti-julti jobs par apply kiya',
+    'Ends today': 'Aaj khatam',
+    '{count} day left': '{count} din baaki',
+    '{count} days left': '{count} din baaki',
+    'renews {date}': '{date} ko renew',
+    'ends {date}': '{date} ko khatam',
+    'Job posts': 'Job posts',
+    'Contact unlocks': 'Contact unlocks',
+    '{count} left': '{count} baaki',
+    '{used}/{limit} used': '{used}/{limit} use hue',
+    '{count} AI credits': '{count} AI credits',
+    'Running low · about {minutes} min of AI calls':
+        'Kam bache hain · lagbhag {minutes} min ki AI calls',
+    'About {minutes} min of AI calls': 'Lagbhag {minutes} min ki AI calls',
+    'Buy credits': 'Credits kharidein',
+    'View plans': 'Plans dekhein',
+    'Renew': 'Renew karein',
     'No internet connection. Check your internet and try again.':
         'Internet nahi hai. Internet check karke dobara koshish karein.',
     'Post a job — reach karigars near you instantly':

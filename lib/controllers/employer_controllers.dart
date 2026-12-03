@@ -103,6 +103,13 @@ class WorkersController extends BaseController {
   List<WorkerProfile> items = [];
   Json access = {};
   Json contactCounts = {};
+
+  /// The plan's unlock summary (`plan_remaining`: unlocks left).
+  Json unlocks = {};
+
+  /// "Tailor · Malviya Nagar, Jaipur": where distances are measured from;
+  /// null when from the business address.
+  String? originLabel;
   int total = 0;
   int page = 1;
   int lastPage = 1;
@@ -128,9 +135,16 @@ class WorkersController extends BaseController {
       () => api.workers({...activeFilters, 'page': nextPage}),
     );
     if (response == null) return;
-    contactCounts = response['contact_counts'] is Map
-        ? Json.from(response['contact_counts'])
-        : {};
+    contactCounts = {
+      if (response['contact_counts'] is Map)
+        ...Json.from(response['contact_counts']),
+      // Top-level in the answer: the "Rejected" tab read 0 for ever.
+      'rejected_count': asInt(response['rejected_count']),
+    };
+    unlocks = response['unlocks'] is Map ? Json.from(response['unlocks']) : {};
+    final origin = response['origin'];
+    final label = origin is Map ? origin['label']?.toString() : null;
+    originLabel = label == null || label.isEmpty ? null : label;
     final wrapper = response['workers'];
     total = wrapper is Map ? asInt(wrapper['total']) : 0;
     final rows = wrapper is Map ? wrapper['data'] as List? : null;

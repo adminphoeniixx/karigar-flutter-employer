@@ -139,7 +139,7 @@ class _MatchedWorkersScreenState extends State<MatchedWorkersScreen> {
                                           // No "★ 0.0" for a karigar nobody has rated yet.
                                           [
                                             worker.city,
-                                            '${worker.experienceYears} yrs',
+                                            yrs(worker.experienceYears),
                                             if (worker.rating.average > 0)
                                               '★ ${worker.rating.average.toStringAsFixed(1)}',
                                           ].join(' · '),

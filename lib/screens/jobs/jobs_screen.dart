@@ -161,11 +161,22 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
               moderationNote: job.moderation?['note']?.toString(),
               moderationStatus: job.moderation?['status']?.toString(),
               moderationMethod: job.moderation?['method']?.toString(),
+              moderationReasons: [
+                for (final r
+                    in (job.moderation?['reasons'] as List? ?? const []))
+                  '$r',
+              ],
               workModeLabel: job.workModeLabel,
               interviewModeLabel: job.interviewModeLabel,
             ),
           )
           .toList();
+      // A job held for review waits at the top of Drafts, not among them.
+      liveJobs.sort(
+        (a, b) =>
+            (b.status == 'Under review' ? 1 : 0) -
+            (a.status == 'Under review' ? 1 : 0),
+      );
       return _content(context, liveJobs);
     },
   );
@@ -199,6 +210,8 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
       // endpoint, which could otherwise put it back until an app restart.
       if (result == JobPostResult.checking && mounted) {
         await controller.load(nextStatus: 'draft');
+      } else if (result == JobPostResult.live && mounted) {
+        await controller.load(nextStatus: 'active');
       } else if (result == true && mounted) {
         await controller.load();
       }
@@ -272,6 +285,8 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
                       );
                       if (created == JobPostResult.checking && mounted) {
                         await controller.load(nextStatus: 'draft');
+                      } else if (created == JobPostResult.live && mounted) {
+                        await controller.load(nextStatus: 'active');
                       } else if (created == true && mounted) {
                         await controller.load();
                       }
@@ -373,9 +388,18 @@ class _JobsHeader extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
+                        // Said per tab: "8 job listings" on Active turned into
+                        // "13 job listings" on Drafts under the same words.
                         count == 0
                             ? 'Start hiring karigars'
-                            : '$count ${count == 1 ? 'job listing' : 'job listings'}',
+                            : switch (status) {
+                                'draft' =>
+                                  '$count ${count == 1 ? 'draft or job in review' : 'drafts & jobs in review'}',
+                                'closed' =>
+                                  '$count closed ${count == 1 ? 'job' : 'jobs'}',
+                                _ =>
+                                  '$count live ${count == 1 ? 'job' : 'jobs'}',
+                              },
                         maxLines: 1,
                         style: const TextStyle(
                           color: Colors.white,

@@ -279,7 +279,7 @@ class _ShortlistedWorkerCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${worker.trade} · ${worker.experience} yrs experience',
+                        '${worker.trade} · ${yrs(worker.experience)} experience',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.muted,

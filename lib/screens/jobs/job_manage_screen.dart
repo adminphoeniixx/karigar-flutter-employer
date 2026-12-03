@@ -712,6 +712,20 @@ class _JobManageScreenState extends State<JobManageScreen> {
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
 
+  Future<void> _editJob() async {
+    final details = await AppScope.of(context).api.job(job.id);
+    if (!mounted) return;
+    final changed = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(builder: (_) => PostJobScreen(job: details)),
+    );
+    if (changed != null && mounted) Navigator.pop(context, changed);
+  }
+
+  /// Held by the safety check, or turned down: karigars can't see the job.
+  bool get _hidden =>
+      job.status == 'Under review' || job.status == 'Not approved';
+
   Future<void> _jobActions() async {
     if (job.moderationStatus == 'checking') {
       _message(
@@ -751,13 +765,7 @@ class _JobManageScreenState extends State<JobManageScreen> {
     if (action == null || !mounted) return;
     try {
       if (action == 'edit') {
-        final details = await AppScope.of(context).api.job(job.id);
-        if (!mounted) return;
-        final changed = await Navigator.push<Object?>(
-          context,
-          MaterialPageRoute(builder: (_) => PostJobScreen(job: details)),
-        );
-        if (changed != null && mounted) Navigator.pop(context, changed);
+        await _editJob();
       } else if (action == 'share') {
         final details = await AppScope.of(context).api.job(job.id);
         if (details.shareUrl.isEmpty) {
@@ -804,30 +812,90 @@ class _JobManageScreenState extends State<JobManageScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           _JobSummaryCard(job: job),
-          const SectionTitle('Performance'),
-          // How far applicants got, so a hired karigar also counts as
-          // shortlisted; the filters under Applicants show where each one is
-          // now. Same counting as Home and the website.
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Everyone who reached each step. A hired karigar also counts as shortlisted.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          // The reason was shown once, in the post dialog, and then gone;
+          // Edit was hidden in the ⋮ menu.
+          if (_hidden) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.amberBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.amber.withValues(alpha: .35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    job.status == 'Not approved'
+                        ? 'This job was not approved'
+                        : 'Our team is checking this job',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.amber,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    job.status == 'Not approved'
+                        ? 'Karigars can’t see it. Change what is below and publish it again.'
+                        : 'Karigars can’t see it yet. It usually goes live within a working day, or change what is below to publish it now.',
+                    style: const TextStyle(height: 1.35),
+                  ),
+                  for (final reason in job.moderationReasons)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '• $reason',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  if ((job.moderationNote ?? '').trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('Note: ${job.moderationNote!.trim()}'),
+                    ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: job.id == 0 ? null : _editJob,
+                    icon: const Icon(LucideIcons.pencilLine, size: 17),
+                    label: const Text('Edit job'),
+                  ),
+                ],
               ),
             ),
-          ),
-          _JobMetrics(
-            values: [
-              ('Views', job.views, LucideIcons.eye),
-              ('Applied', job.applied, LucideIcons.fileText),
-              ('Shortlisted', job.shortlisted, LucideIcons.bookmarkCheck),
-              ('Hired', job.hired, LucideIcons.circleCheck),
-            ],
-          ),
+          ],
+          // A job still in review has had no views: four zero tiles said
+          // nothing. One that was live before keeps its numbers.
+          if (!_hidden || job.views + job.applied > 0) ...[
+            const SectionTitle('Performance'),
+            // How far applicants got, so a hired karigar also counts as
+            // shortlisted; the filters under Applicants show where each one is
+            // now. Same counting as Home and the website.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Everyone who reached each step. A hired karigar also counts as shortlisted.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            _JobMetrics(
+              values: [
+                ('Views', job.views, LucideIcons.eye),
+                ('Applied', job.applied, LucideIcons.fileText),
+                ('Shortlisted', job.shortlisted, LucideIcons.bookmarkCheck),
+                ('Hired', job.hired, LucideIcons.circleCheck),
+              ],
+            ),
+          ],
           const SectionTitle('Applicants'),
-          if (job.id != 0) ...[
+          // Inviting from a job karigars can't see sent them to nothing.
+          if (job.id != 0 && !_hidden) ...[
             FilledButton.icon(
               onPressed: _aiShortlist,
               icon: const Icon(LucideIcons.sparkles, size: 18),

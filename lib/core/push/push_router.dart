@@ -82,6 +82,9 @@ Job jobCard(EmployerJob job) => Job(
   moderationNote: job.moderation?['note']?.toString(),
   moderationStatus: job.moderation?['status']?.toString(),
   moderationMethod: job.moderation?['method']?.toString(),
+  moderationReasons: [
+    for (final r in (job.moderation?['reasons'] as List? ?? const [])) '$r',
+  ],
   workModeLabel: job.workModeLabel,
   interviewModeLabel: job.interviewModeLabel,
 );

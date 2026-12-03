@@ -195,6 +195,7 @@ class EmployerJob {
     required this.wageLabel,
     this.isDraft = false,
     this.publishedAt,
+    this.expiresAt,
     this.description = '',
     this.skills = const [],
     this.locationLabel = '',
@@ -283,6 +284,7 @@ class EmployerJob {
         json['is_draft'] == true ||
         (json['is_draft'] == null && json['status'] == 'draft'),
     publishedAt: DateTime.tryParse('${json['published_at'] ?? ''}'),
+    expiresAt: DateTime.tryParse('${json['expires_at'] ?? ''}')?.toLocal(),
     description: '${json['description'] ?? ''}',
     skills: asStrings(json['skills']),
     locationLabel: '${json['location_label'] ?? ''}',
@@ -407,6 +409,9 @@ class EmployerJob {
   final List<String> skills, perks;
   final bool isDraft;
   final DateTime? publishedAt;
+
+  /// When the job stops showing; the edit form kept resetting it to 14 days.
+  final DateTime? expiresAt;
   final bool requiresWorkerFee;
   final bool aiShortlistEnabled, aiCallEnabled;
   final Json stats, boost;
@@ -456,6 +461,7 @@ class WorkerProfile {
     this.distanceLabel,
     this.locationLabel,
     this.unlockedByCount = 0,
+    this.appliedSimilarCount = 0,
     this.rejected = false,
     this.rating = const Rating(),
   });
@@ -486,6 +492,7 @@ class WorkerProfile {
     distanceLabel: json['distance_label']?.toString(),
     locationLabel: json['location_label']?.toString(),
     unlockedByCount: asInt(json['unlocked_by_count']),
+    appliedSimilarCount: asInt(json['applied_similar_count']),
     rejected: json['rejected'] == true,
     rating: Rating.fromJson(json['rating']),
   );
@@ -497,6 +504,9 @@ class WorkerProfile {
   final double? distanceKm;
   final String? distanceLabel, locationLabel;
   final int unlockedByCount;
+
+  /// Other employers' jobs of this craft the karigar applied to.
+  final int appliedSimilarCount;
   final bool rejected;
   final Rating rating;
 }

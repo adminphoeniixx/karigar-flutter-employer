@@ -230,37 +230,45 @@ class JobSummaryCard extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                      decoration: BoxDecoration(
-                        color: context.softSurface,
-                        border: Border(
-                          top: BorderSide(color: colors.outlineVariant),
+                    // A draft or a job in review has had no applicants yet:
+                    // three zeros were noise.
+                    if (const {
+                      'active',
+                      'paused',
+                      'closed',
+                      'expired',
+                    }.contains(job.status.toLowerCase()))
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                        decoration: BoxDecoration(
+                          color: context.softSurface,
+                          border: Border(
+                            top: BorderSide(color: colors.outlineVariant),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            _Metric(
+                              icon: LucideIcons.inbox,
+                              value: job.applied,
+                              label: 'Applicants',
+                              color: AppColors.primary,
+                            ),
+                            _Metric(
+                              icon: LucideIcons.star,
+                              value: job.shortlisted,
+                              label: 'Shortlisted',
+                              color: AppColors.amber,
+                            ),
+                            _Metric(
+                              icon: LucideIcons.circleCheck,
+                              value: job.hired,
+                              label: 'Hired',
+                              color: AppColors.green,
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          _Metric(
-                            icon: LucideIcons.inbox,
-                            value: job.applied,
-                            label: 'Applicants',
-                            color: AppColors.primary,
-                          ),
-                          _Metric(
-                            icon: LucideIcons.star,
-                            value: job.shortlisted,
-                            label: 'Shortlisted',
-                            color: AppColors.amber,
-                          ),
-                          _Metric(
-                            icon: LucideIcons.circleCheck,
-                            value: job.hired,
-                            label: 'Hired',
-                            color: AppColors.green,
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),

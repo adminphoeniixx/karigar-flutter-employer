@@ -13,6 +13,7 @@ class Job {
     this.moderationNote,
     this.moderationStatus,
     this.moderationMethod,
+    this.moderationReasons = const [],
     this.workModeLabel,
     this.interviewModeLabel,
   });
@@ -31,6 +32,9 @@ class Job {
   final int views;
   final String? moderationNote;
   final String? moderationStatus, moderationMethod;
+
+  /// Why the safety check held the job ("Asks karigars to pay money").
+  final List<String> moderationReasons;
   final String? workModeLabel, interviewModeLabel;
 }
 

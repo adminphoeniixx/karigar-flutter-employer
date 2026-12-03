@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as material;
 import '../../widgets/localized_text.dart';
@@ -10,11 +14,20 @@ import '../../core/app_scope.dart';
 import '../../core/theme.dart';
 
 class KycScreen extends StatefulWidget {
-  const KycScreen({super.key, this.businessType});
+  const KycScreen({
+    super.key,
+    this.businessType,
+    this.initialName,
+    this.initialAddress,
+  });
 
   /// The type to start on when nothing is saved yet (sign-up opens this
   /// before the profile is saved).
   final String? businessType;
+
+  /// What sign-up just took, to start the form with: the name and address
+  /// were empty right after the employer typed them (3 Dec QA).
+  final String? initialName, initialAddress;
   @override
   State<KycScreen> createState() => _KycScreenState();
 }
@@ -34,6 +47,7 @@ class _KycScreenState extends State<KycScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _draftKey = 'kyc_draft_v1_${AppScope.of(context).auth.user?['id'] ?? ''}';
     if (loading) _load();
   }
 
@@ -88,6 +102,9 @@ class _KycScreenState extends State<KycScreen> {
       legalName.text = '${business['legal_name'] ?? ''}';
       address.text = '${business['registered_address'] ?? ''}';
       _syncDocuments();
+      await _restoreDraft();
+      if (!mounted) return;
+      _prefill();
     } on ApiException catch (e) {
       if (e.code == 'verification_disabled') {
         _closeWhenVerificationDisabled();
@@ -102,6 +119,103 @@ class _KycScreenState extends State<KycScreen> {
       if (mounted) setState(() => loading = false);
     }
   }
+
+  /// Per account: another login on the phone must not get this draft.
+  /// Read once in didChangeDependencies: dispose (which saves the draft)
+  /// can't look up the app scope.
+  String _draftKey = 'kyc_draft_v1_';
+
+  /// Empty boxes start with the sign-up / profile name and address.
+  void _prefill() {
+    final profile = AppScope.of(context).profile.profile;
+    if (legalName.text.trim().isEmpty) {
+      final name =
+          widget.initialName ??
+          '${AppScope.of(context).auth.user?['name'] ?? ''}';
+      legalName.text = name.trim();
+    }
+    if (address.text.trim().isEmpty) {
+      address.text =
+          (widget.initialAddress ??
+                  [
+                        profile?.address,
+                        profile?.area,
+                        profile?.city,
+                        profile?.state,
+                      ]
+                      .whereType<String>()
+                      .map((part) => part.trim())
+                      .where((part) => part.isNotEmpty)
+                      .join(', '))
+              .trim();
+    }
+  }
+
+  /// Leaving the screen threw away the name, address and numbers typed;
+  /// they are kept on the phone until the proofs are sent.
+  Future<void> _saveDraft() async {
+    if (_submitted || loading) return;
+    final draft = {
+      'type': type,
+      'legal_name': legalName.text,
+      'address': address.text,
+      'documents': {
+        for (final entry in forms.entries)
+          entry.key: {
+            'number': entry.value.number.text,
+            'proof_type': entry.value.proofType,
+            'file': entry.value.file?.path,
+          },
+      },
+    };
+    await (await SharedPreferences.getInstance()).setString(
+      _draftKey,
+      jsonEncode(draft),
+    );
+  }
+
+  Future<void> _restoreDraft() async {
+    if (_submitted) return;
+    final raw = (await SharedPreferences.getInstance()).getString(_draftKey);
+    if (raw == null) return;
+    try {
+      final draft = jsonDecode(raw) as Map<String, dynamic>;
+      if (legalName.text.trim().isEmpty) {
+        legalName.text = '${draft['legal_name'] ?? ''}';
+      }
+      if (address.text.trim().isEmpty) {
+        address.text = '${draft['address'] ?? ''}';
+      }
+      final savedType = draft['type']?.toString();
+      if (savedType != null &&
+          _first(types, (t) => '${t['key']}' == savedType) != null) {
+        type = savedType;
+        _syncDocuments();
+      }
+      final documents = draft['documents'];
+      if (documents is Map) {
+        for (final entry in forms.entries) {
+          final saved = documents[entry.key];
+          if (saved is! Map) continue;
+          if (entry.value.number.text.trim().isEmpty) {
+            entry.value.number.text = '${saved['number'] ?? ''}';
+          }
+          entry.value.proofType ??= saved['proof_type']?.toString();
+          final path = saved['file']?.toString();
+          if (path != null && File(path).existsSync()) {
+            entry.value.file = File(path);
+          }
+        }
+      }
+    } catch (_) {
+      // A broken draft is dropped.
+    }
+  }
+
+  Future<void> _clearDraft() async =>
+      (await SharedPreferences.getInstance()).remove(_draftKey);
+
+  bool get _individual => type == 'individual';
 
   void _closeWhenVerificationDisabled() {
     if (!mounted) return;
@@ -132,19 +246,59 @@ class _KycScreenState extends State<KycScreen> {
     forms.removeWhere((key, _) => !keys.contains(key));
   }
 
+  /// Camera first: most people photograph their Aadhaar. The Files picker
+  /// used to open straight away.
   Future<void> _pick(_DocumentForm form) async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(LucideIcons.camera),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(sheetContext, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.image),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(sheetContext, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.fileText),
+              title: const Text('Choose a PDF or file'),
+              onTap: () => Navigator.pop(sheetContext, 'file'),
+            ),
+          ],
+        ),
+      ),
     );
-    final path = picked?.files.single.path;
-    if (path == null) return;
+    if (source == null) return;
+    String? path;
+    if (source == 'file') {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+      );
+      path = picked?.files.single.path;
+    } else {
+      final image = await ImagePicker().pickImage(
+        source: source == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 2000,
+      );
+      path = image?.path;
+    }
+    if (path == null || !mounted) return;
     final file = File(path);
     if (await file.length() > 5 * 1024 * 1024) {
       _message('File size must not exceed 5 MB.');
       return;
     }
     setState(() => form.file = file);
+    await _saveDraft();
   }
 
   Future<void> _submit() async {
@@ -199,6 +353,8 @@ class _KycScreenState extends State<KycScreen> {
       final response = await AppScope.of(
         context,
       ).api.submitKyc(fields: fields, files: files);
+      if (!mounted) return;
+      await _clearDraft();
       if (!mounted) return;
       final verification = response['verification'] as Map?;
       if (verification?['can_post_jobs'] == true) {
@@ -295,6 +451,7 @@ class _KycScreenState extends State<KycScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   @override
   void dispose() {
+    _saveDraft();
     legalName.dispose();
     address.dispose();
     for (final form in forms.values) {
@@ -327,7 +484,7 @@ class _KycScreenState extends State<KycScreen> {
                         : AppColors.primary,
                   ),
                   title: Text(
-                    '${kyc['status_label'] ?? 'Verify your business'}',
+                    '${kyc['status_label'] ?? (_individual ? 'Verify your identity' : 'Verify your business')}',
                   ),
                   subtitle: Text(_statusLine),
                 ),
@@ -336,14 +493,20 @@ class _KycScreenState extends State<KycScreen> {
                 ..._submittedDetails()
               else ...[
                 const SizedBox(height: 16),
-                const Text(
-                  'Business details',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                Text(
+                  _individual ? 'Your details' : 'Business details',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
                 ),
                 const SizedBox(height: 12),
+                // Labels above the boxes, as on the rest of the app; the
+                // floating labels ran into the card titles.
+                const _KycLabel('Hiring as'),
                 DropdownButtonFormField<String>(
                   initialValue: type,
-                  decoration: const InputDecoration(labelText: 'Business type'),
+                  decoration: const InputDecoration(hintText: 'Choose one'),
                   items: types
                       .map(
                         (e) => DropdownMenuItem(
@@ -357,24 +520,29 @@ class _KycScreenState extends State<KycScreen> {
                     _syncDocuments();
                   }),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
+                _KycLabel(
+                  _individual ? 'Full name (as on Aadhaar) *' : 'Legal name *',
+                ),
                 TextField(
                   controller: legalName,
-                  decoration: InputDecoration(
-                    labelText: type == 'individual'
-                        ? 'Full name (as on Aadhaar)'
-                        : 'Legal name',
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: (_) => _saveDraft(),
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Sunita Sharma',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
+                _KycLabel(
+                  _individual ? 'Home address *' : 'Registered address *',
+                ),
                 TextField(
                   controller: address,
                   minLines: 2,
                   maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: type == 'individual'
-                        ? 'Address'
-                        : 'Registered address',
+                  onChanged: (_) => _saveDraft(),
+                  decoration: const InputDecoration(
+                    hintText: 'House, street, area, city',
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -404,6 +572,16 @@ class _KycScreenState extends State<KycScreen> {
                     config: {...?docs[e.key], 'key': e.key},
                     form: e.value,
                     pick: () => _pick(e.value),
+                    // Aadhaar is the personal proof already: not offered
+                    // again as the residence proof.
+                    excludeProofs: forms.containsKey('aadhaar')
+                        ? const {'aadhaar'}
+                        : const {},
+                    onRemove: () {
+                      setState(() => e.value.file = null);
+                      _saveDraft();
+                    },
+                    onChanged: _saveDraft,
                     photoRequired: _needsPhoto(e.key, saved),
                     check: saved?['check'] is Map
                         ? Map<String, dynamic>.from(saved!['check'] as Map)
@@ -524,13 +702,16 @@ class _KycScreenState extends State<KycScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Business details',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              Text(
+                _individual ? 'Your details' : 'Business details',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
               ),
-              if (typeLabel != null) row('Business type', typeLabel),
+              if (typeLabel != null) row('Hiring as', typeLabel),
               if (legalName.text.trim().isNotEmpty)
-                row('Legal name', legalName.text.trim()),
+                row(_individual ? 'Name' : 'Legal name', legalName.text.trim()),
               if (gstin?.isNotEmpty == true) row('GST number', gstin!),
               if (documents.isNotEmpty) ...[
                 const SizedBox(height: 16),
@@ -587,6 +768,9 @@ class _DocumentCard extends StatelessWidget {
     required this.form,
     required this.pick,
     required this.photoRequired,
+    required this.onRemove,
+    required this.onChanged,
+    this.excludeProofs = const {},
     this.check,
     this.errorText,
     this.fileError,
@@ -594,7 +778,8 @@ class _DocumentCard extends StatelessWidget {
   final String label;
   final Map<String, dynamic> config;
   final _DocumentForm form;
-  final VoidCallback pick;
+  final VoidCallback pick, onRemove, onChanged;
+  final Set<String> excludeProofs;
   final bool photoRequired;
   final Map<String, dynamic>? check;
   final String? errorText, fileError;
@@ -623,15 +808,16 @@ class _DocumentCard extends StatelessWidget {
                   ),
                 ),
               ),
+            const SizedBox(height: 12),
             if ('${config['key'] ?? ''}' == 'address_proof') ...[
+              const _KycLabel('Proof you are sending *'),
               DropdownButtonFormField<String>(
                 // Set only by this dropdown, so a starting value is enough.
                 initialValue: form.proofType,
-                decoration: const InputDecoration(
-                  labelText: 'Proof you are sending',
-                ),
+                decoration: const InputDecoration(hintText: 'Choose one'),
                 items: (config['proof_types'] as List? ?? const [])
                     .whereType<Map>()
+                    .where((item) => !excludeProofs.contains('${item['key']}'))
                     .map(
                       (item) => DropdownMenuItem(
                         value: '${item['key']}',
@@ -639,31 +825,107 @@ class _DocumentCard extends StatelessWidget {
                       ),
                     )
                     .toList(),
-                onChanged: (value) => form.proofType = value,
+                onChanged: (value) {
+                  form.proofType = value;
+                  onChanged();
+                },
               ),
               const SizedBox(height: 8),
-            ] else
+            ] else ...[
+              _KycLabel('$label number *'),
               TextField(
                 controller: form.number,
                 focusNode: form.numberFocus,
+                onChanged: (_) => onChanged(),
+                keyboardType: '${config['key']}' == 'aadhaar'
+                    ? TextInputType.number
+                    : TextInputType.text,
+                // 2341 2341 2346, as printed on the card.
+                inputFormatters: '${config['key']}' == 'aadhaar'
+                    ? [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(12),
+                        _GroupOfFour(),
+                      ]
+                    : null,
                 decoration: InputDecoration(
-                  labelText: '$label number *',
                   hintText: '${config['hint'] ?? ''}',
                   errorText: errorText,
                 ),
               ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: pick,
-              icon: const Icon(LucideIcons.upload, size: 18),
-              label: Text(
-                form.file == null
-                    ? photoRequired
-                          ? 'Upload photo or PDF *'
-                          : 'Photo or PDF already uploaded'
-                    : form.file!.path.split(Platform.pathSeparator).last,
+            ],
+            const SizedBox(height: 10),
+            if (form.file != null)
+              // What was picked, with a way to take it back: only the file
+              // name showed in the button before.
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: form.file!.path.toLowerCase().endsWith('.pdf')
+                          ? Container(
+                              width: 56,
+                              height: 56,
+                              color: AppColors.roseBg,
+                              child: const Icon(
+                                LucideIcons.fileText,
+                                color: AppColors.rose,
+                              ),
+                            )
+                          : Image.file(
+                              form.file!,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              cacheWidth: 168,
+                            ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            form.file!.path.split(Platform.pathSeparator).last,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            _size(form.file!),
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(onPressed: pick, child: const Text('Replace')),
+                    IconButton(
+                      tooltip: 'Remove',
+                      onPressed: onRemove,
+                      icon: const Icon(LucideIcons.x, size: 18),
+                    ),
+                  ],
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: pick,
+                icon: const Icon(LucideIcons.camera, size: 18),
+                label: Text(
+                  photoRequired
+                      ? 'Add a photo or PDF *'
+                      : 'Photo or PDF already uploaded · change',
+                ),
               ),
-            ),
             if (fileError != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -678,6 +940,48 @@ class _DocumentCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+String _size(File file) {
+  final bytes = file.existsSync() ? file.lengthSync() : 0;
+  return bytes >= 1024 * 1024
+      ? '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB'
+      : '${(bytes / 1024).ceil()} KB';
+}
+
+class _KycLabel extends StatelessWidget {
+  const _KycLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+/// "234123412346" shown as "2341 2341 2346".
+class _GroupOfFour extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write(' ');
+      buffer.write(digits[i]);
+    }
+    final text = buffer.toString();
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

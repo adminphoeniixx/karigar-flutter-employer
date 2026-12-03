@@ -6,6 +6,7 @@ import '../../models/api_models.dart';
 import 'contacts_view.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:employer_kariger_app/core/app_scope.dart';
 import 'package:employer_kariger_app/core/data.dart';
 import 'package:employer_kariger_app/core/theme.dart';
@@ -273,7 +274,10 @@ class _WorkersScreenState extends State<WorkersScreen> {
                   ? widget.initialContactFilters
                   : const {},
               onUsage: (usage) {
-                if (mounted) setState(() => contactCounts = usage);
+                // Merged: replacing lost the Rejected count.
+                if (mounted) {
+                  setState(() => contactCounts = {...contactCounts, ...usage});
+                }
               },
             )
           : !controller.hasLoaded
@@ -405,6 +409,19 @@ class _WorkersScreenState extends State<WorkersScreen> {
                             fontSize: 11.5,
                           ),
                         ),
+                      if (tab == 0 &&
+                          controller.originLabel != null &&
+                          visible.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Distances from your job: ${controller.originLabel}',
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 11),
                       if (visible.isEmpty &&
                           !controller.loading &&
@@ -451,12 +468,22 @@ class _WorkersScreenState extends State<WorkersScreen> {
 
   Future<void> _unlock(WorkerProfile profile) async {
     if (unlocking != null) return;
+    final left = controller.unlocks['plan_remaining'];
+    final sure = await confirmUnlock(
+      context,
+      name: profile.name,
+      left: left is num ? left.toInt() : null,
+    );
+    if (!sure || !mounted) return;
     setState(() => unlocking = profile.id);
     try {
       await AppScope.of(context).api.unlockWorker(profile.id);
       if (!mounted) return;
       await _search();
-      if (mounted) await AppScope.of(context).dashboard.load();
+      if (!mounted) return;
+      final now = controller.unlocks['plan_remaining'];
+      _message(unlockedText(now is num ? now.toInt() : null));
+      await AppScope.of(context).dashboard.load();
     } catch (error) {
       if (mounted) await showContactError(context, error);
     } finally {
@@ -468,12 +495,35 @@ class _WorkersScreenState extends State<WorkersScreen> {
     if (rejecting != null) return;
     setState(() => rejecting = profile.id);
     try {
+      final api = AppScope.of(context).api;
       if (profile.rejected) {
-        await AppScope.of(context).api.restoreWorker(profile.id);
+        await api.restoreWorker(profile.id);
       } else {
-        await AppScope.of(context).api.rejectWorker(profile.id);
+        await api.rejectWorker(profile.id);
       }
       if (mounted) await _search();
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            profile.rejected
+                ? '${profile.name} is back in Find.'
+                : '${profile.name} moved to Rejected.',
+          ),
+          // Undo right after: there was none.
+          action: profile.rejected
+              ? null
+              : SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () async {
+                    await api.restoreWorker(profile.id);
+                    if (mounted) await _search();
+                  },
+                ),
+        ),
+      );
     } catch (error) {
       if (mounted) _message(errorText(error));
     } finally {
@@ -677,7 +727,7 @@ class _WorkerResultCard extends StatelessWidget {
                       Text(
                         [
                           data.worker.trade,
-                          '${data.experience} yrs',
+                          yrs(data.experience),
                           if (data.reviews > 0)
                             '★ ${data.rating} (${data.reviews})',
                         ].join(' · '),
@@ -748,6 +798,35 @@ class _WorkerResultCard extends StatelessWidget {
                   .toList(),
             ),
             const SizedBox(height: 10),
+            if (data.profile.appliedSimilarCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      size: 15,
+                      color: AppColors.green,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        context.trArgs(
+                          data.profile.appliedSimilarCount == 1
+                              ? 'Applied to {count} similar job'
+                              : 'Applied to {count} similar jobs',
+                          {'count': '${data.profile.appliedSimilarCount}'},
+                        ),
+                        style: const TextStyle(
+                          color: AppColors.green,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (data.profile.unlockedByCount > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -800,10 +879,19 @@ class _WorkerResultCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: rejecting ? null : onReject,
-                    icon: const Icon(LucideIcons.thumbsDown, size: 17),
+                    icon: Icon(
+                      rejected ? LucideIcons.undo2 : LucideIcons.thumbsDown,
+                      size: 17,
+                    ),
                     label: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(rejecting ? 'Please wait' : 'Not interested'),
+                      child: Text(
+                        rejecting
+                            ? 'Please wait'
+                            : rejected
+                            ? 'Restore'
+                            : 'Not interested',
+                      ),
                     ),
                   ),
                 ],
@@ -818,7 +906,7 @@ class _WorkerResultCard extends StatelessWidget {
                   ),
                   TextButton(
                     onPressed: rejecting ? null : onReject,
-                    child: Text(rejected ? 'Undo' : 'Not interested'),
+                    child: Text(rejected ? 'Restore' : 'Not interested'),
                   ),
                 ],
               ),

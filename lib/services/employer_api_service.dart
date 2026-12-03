@@ -191,6 +191,7 @@ class EmployerApiService {
     String? state,
     List<String> skills = const [],
     String language = 'en',
+    List<String> details = const [],
   }) async => asStrings(
     (await client.get(
       ApiConstants.suggestJobDescription,
@@ -201,6 +202,7 @@ class EmployerApiService {
         'state': state,
         'skills': skills,
         'language': language,
+        'details': details,
       },
     ))['suggestions'],
   );
