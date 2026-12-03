@@ -524,6 +524,7 @@ class Applicant {
     this.expectedWage,
     this.offer,
     this.interview,
+    this.rejection,
     this.resume,
     this.ai,
     this.screeningCall,
@@ -547,6 +548,9 @@ class Applicant {
         : null,
     interview: json['interview'] is Map
         ? Map<String, dynamic>.from(json['interview'])
+        : null,
+    rejection: json['rejection'] is Map
+        ? Map<String, dynamic>.from(json['rejection'])
         : null,
     resume: json['resume'] is Map
         ? Map<String, dynamic>.from(json['resume'])
@@ -585,6 +589,9 @@ class Applicant {
   final WorkerProfile worker;
   final Json? offer,
       interview,
+      // Rejected only: by ("ai" / "employer"), reason, label, note. The
+      // karigar never sees it.
+      rejection,
       resume,
       ai,
       screeningCall,

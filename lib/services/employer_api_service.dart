@@ -278,6 +278,8 @@ class EmployerApiService {
     num? offeredWage,
     String? startDate,
     String? message,
+    String? reason,
+    String? note,
   }) => _tracked(
     () => client.patch(
       '/employer/applicants/$id/status',
@@ -286,6 +288,9 @@ class EmployerApiService {
         'offered_wage': ?offeredWage,
         'start_date': ?startDate,
         'message': ?message,
+        // Reject: why (employer only; the karigar is not told).
+        'reason': ?reason,
+        'note': ?note,
       },
     ),
     status == 'hired' ? 'worker_hired' : null,

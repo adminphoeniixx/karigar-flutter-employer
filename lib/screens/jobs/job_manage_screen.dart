@@ -155,6 +155,143 @@ class _JobSummaryCard extends StatelessWidget {
   );
 }
 
+/// Who rejected the applicant and why: the AI (low match, or the karigar
+/// ruled themselves out on its call) or the employer. Employer-only.
+class _RejectionPanel extends StatelessWidget {
+  const _RejectionPanel({required this.rejection});
+
+  final Map<String, dynamic> rejection;
+
+  @override
+  Widget build(BuildContext context) {
+    final byAi = rejection['by'] == 'ai';
+    final label = '${rejection['label'] ?? ''}'.trim();
+    final note = '${rejection['note'] ?? ''}'.trim();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.accentBackground(Colors.red, const Color(0xFFFDECEC)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            byAi ? LucideIcons.sparkles : LucideIcons.userX,
+            size: 18,
+            color: Colors.red.shade700,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  [
+                    byAi ? 'Rejected by AI' : 'Rejected by you',
+                    if (label.isNotEmpty) label,
+                  ].map(context.tr).join(' · '),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                if (note.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    note,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+                if (byAi) ...[
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Think the AI got it wrong? Shortlist them again.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The booked interview: when, how, and the note.
+class _InterviewPanel extends StatelessWidget {
+  const _InterviewPanel({required this.interview});
+
+  final Map<String, dynamic> interview;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = switch ('${interview['mode'] ?? ''}') {
+      'site' => 'At workplace / site',
+      'phone' => 'Phone call',
+      'video' => 'Video call',
+      _ => '',
+    };
+    final note = '${interview['note'] ?? ''}'.trim();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.accentBackground(AppColors.indigo, AppColors.indigoBg),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(LucideIcons.calendarDays, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${context.tr('Interview')} · ${interview['at_label'] ?? ''}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                if (mode.isNotEmpty)
+                  Text(
+                    mode,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                if (note.isNotEmpty)
+                  Text(
+                    note,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _JobMetrics extends StatelessWidget {
   const _JobMetrics({required this.values});
 
@@ -346,19 +483,180 @@ class _JobManageScreenState extends State<JobManageScreen> {
     await _shortlist(applicant);
   }
 
+  /// The reasons the server takes (ReferenceData::EMPLOYER_REJECTION_REASONS).
+  static const _rejectReasons = {
+    'skills_mismatch': 'Skills don’t match',
+    'less_experience': 'Not enough experience',
+    'wage_too_high': 'Asks for more pay',
+    'too_far': 'Lives too far',
+    'not_reachable': 'Didn’t answer the phone',
+    'position_filled': 'Position already filled',
+    'other': 'Other',
+  };
+
+  /// Reject with a reason. The reason stays with the employer; the karigar
+  /// is only told they were not selected.
   Future<void> _reject(Applicant applicant) async {
-    final sure = await confirmAction(
-      context,
-      title: 'Reject ${applicant.worker.name}?',
-      message: 'They will be told they were not selected for this job.',
-      confirmLabel: 'Reject',
+    final note = TextEditingController();
+    String? reason;
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final needsNote = reason == 'other';
+          final canReject =
+              reason != null && (!needsNote || note.text.trim().isNotEmpty);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              20 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Reject ${applicant.worker.name}?',
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Why? Only you see the reason. The karigar is just told they were not selected.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entry in _rejectReasons.entries)
+                        ChoiceChip(
+                          label: Text(entry.value),
+                          selected: reason == entry.key,
+                          onSelected: (_) =>
+                              setSheetState(() => reason = entry.key),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: note,
+                    maxLength: 500,
+                    maxLines: 2,
+                    onChanged: (_) => setSheetState(() {}),
+                    decoration: InputDecoration(
+                      labelText: needsNote ? 'Reason *' : 'Note (optional)',
+                      hintText: 'e.g. Wants ₹30,000, we pay ₹18,000',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(sheetContext, false),
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.red.shade700,
+                          ),
+                          onPressed: canReject
+                              ? () => Navigator.pop(sheetContext, true)
+                              : null,
+                          child: const Text('Reject'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
-    if (!sure || !mounted) return;
+    final noteText = note.text.trim();
+    note.dispose();
+    if (confirmed != true || !mounted) return;
     try {
-      await AppScope.of(context).api.applicantStatus(applicant.id, 'rejected');
+      await AppScope.of(context).api.applicantStatus(
+        applicant.id,
+        'rejected',
+        reason: reason,
+        note: noteText.isEmpty ? null : noteText,
+      );
       await _load();
     } catch (exception) {
       _message(errorText(exception));
+    }
+  }
+
+  /// Move a booked interview. The server tells the karigar the old and the
+  /// new time, and the day's reminder follows the new time.
+  Future<void> _reschedule(Applicant applicant) async {
+    // interview_at is Indian wall-clock as typed: read the digits, never
+    // convert time zones.
+    final current = DateTime.tryParse(
+      '${applicant.interview?['at'] ?? ''}',
+    )?.toUtc();
+    final now = DateTime.now();
+    final initial = current == null
+        ? now.add(const Duration(days: 1))
+        : DateTime(
+            current.year,
+            current.month,
+            current.day,
+            current.hour,
+            current.minute,
+          );
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? now : initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+      helpText: 'New interview date',
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      helpText: 'New interview time',
+    );
+    if (time == null || !mounted) return;
+    final at = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!at.isAfter(now)) {
+      _message('Pick a time in the future.');
+      return;
+    }
+    try {
+      final response = await AppScope.of(context).api.scheduleInterview(
+        applicant.id,
+        interviewAt: at.toIso8601String(),
+        mode: '${applicant.interview?['mode'] ?? 'site'}',
+        note: applicant.interview?['note']?.toString(),
+      );
+      await _load();
+      _message('${response['message'] ?? 'Interview rescheduled.'}');
+    } catch (exception) {
+      if (mounted) _message(errorText(exception));
     }
   }
 
@@ -1127,6 +1425,11 @@ class _JobManageScreenState extends State<JobManageScreen> {
                                   ),
                                 ],
                               ),
+                            // Rejections from before 3 Dec don't say who
+                            // rejected: no panel rather than a guess.
+                            if (applicant.stage == 'rejected' &&
+                                applicant.rejection?['by'] != null)
+                              _RejectionPanel(rejection: applicant.rejection!),
                             // A rejection (often the AI's) can be overruled.
                             if (applicant.stage == 'rejected')
                               SizedBox(
@@ -1137,13 +1440,31 @@ class _JobManageScreenState extends State<JobManageScreen> {
                                   label: const Text('Shortlist again'),
                                 ),
                               ),
+                            if (applicant.stage == 'interview' &&
+                                applicant.interview != null)
+                              _InterviewPanel(interview: applicant.interview!),
                             if (applicant.stage == 'interview')
-                              SizedBox(
-                                width: double.infinity,
-                                child: TextButton(
-                                  onPressed: () => _cancelInterview(applicant),
-                                  child: const Text('Cancel interview'),
-                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _reschedule(applicant),
+                                      icon: const Icon(
+                                        LucideIcons.calendarClock,
+                                        size: 17,
+                                      ),
+                                      label: const Text('Reschedule'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: TextButton(
+                                      onPressed: () =>
+                                          _cancelInterview(applicant),
+                                      child: const Text('Cancel interview'),
+                                    ),
+                                  ),
+                                ],
                               ),
                             if (applicant.stage == 'hired' &&
                                 applicant.offer != null)
