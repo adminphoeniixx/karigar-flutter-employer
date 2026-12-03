@@ -21,6 +21,17 @@ class AppStrings {
   }
 
   static const _employerHi = <String, String>{
+    'Job under review': 'जॉब की जाँच हो रही है',
+    'Matching skills': 'मिलते हुए हुनर',
+    'Skills of all my live jobs': 'मेरी सभी लाइव जॉब के हुनर',
+    'Post a job to see karigars matching its skills.':
+        'जॉब पोस्ट करें, फिर उसके हुनर वाले कारीगर दिखेंगे।',
+    'Karigars with this craft, or who applied to a similar job.':
+        'इस काम वाले कारीगर, या जिन्होंने ऐसी जॉब पर अप्लाई किया।',
+    'Payment received. We’ll notify you once it goes live.':
+        'पेमेंट मिल गया। जॉब लाइव होते ही हम आपको बताएँगे।',
+    'Changes saved. We’ll notify you once the updated job goes live.':
+        'बदलाव सेव हो गए। बदली हुई जॉब लाइव होते ही हम आपको बताएँगे।',
     'Welcome 👋': 'स्वागत है 👋',
     'AI calls karigars for you. Buy credits to use it.':
         'AI आपके लिए कारीगरों को कॉल करता है। इस्तेमाल के लिए क्रेडिट खरीदें।',
@@ -217,6 +228,17 @@ class AppStrings {
   // actions in Roman Hindi. Text without a curated equivalent stays English,
   // so changing language never makes an action harder to understand.
   static const _hinglish = <String, String>{
+    'Job under review': 'Job review mein hai',
+    'Matching skills': 'Milte hue skills',
+    'Skills of all my live jobs': 'Meri sabhi live jobs ke skills',
+    'Post a job to see karigars matching its skills.':
+        'Job post karein, phir uske skills wale karigar dikhenge.',
+    'Karigars with this craft, or who applied to a similar job.':
+        'Is kaam wale karigar, ya jinhone aisi job par apply kiya.',
+    'Payment received. We’ll notify you once it goes live.':
+        'Payment mil gaya. Job live hote hi hum aapko batayenge.',
+    'Changes saved. We’ll notify you once the updated job goes live.':
+        'Badlav save ho gaye. Badli hui job live hote hi hum aapko batayenge.',
     'Welcome 👋': 'Swagat hai 👋',
     'AI calls karigars for you. Buy credits to use it.':
         'AI aapke liye karigaron ko call karta hai. Use karne ke liye credits khariden.',

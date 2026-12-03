@@ -110,6 +110,10 @@ class WorkersController extends BaseController {
   /// "Tailor · Malviya Nagar, Jaipur": where distances are measured from;
   /// null when from the business address.
   String? originLabel;
+
+  /// The employer's live jobs (id, title, category) for the "Matching
+  /// skills" filter.
+  List<Json> matchJobs = [];
   int total = 0;
   int page = 1;
   int lastPage = 1;
@@ -145,6 +149,12 @@ class WorkersController extends BaseController {
     final origin = response['origin'];
     final label = origin is Map ? origin['label']?.toString() : null;
     originLabel = label == null || label.isEmpty ? null : label;
+    if (response['match_jobs'] is List) {
+      matchJobs = (response['match_jobs'] as List)
+          .whereType<Map>()
+          .map(Json.from)
+          .toList();
+    }
     final wrapper = response['workers'];
     total = wrapper is Map ? asInt(wrapper['total']) : 0;
     final rows = wrapper is Map ? wrapper['data'] as List? : null;

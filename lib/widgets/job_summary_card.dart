@@ -95,14 +95,13 @@ class JobSummaryCard extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                // A still clock, not a spinner: an endless
+                                // spinner read as the app being stuck.
                                 if (checking)
-                                  SizedBox(
-                                    width: 11,
-                                    height: 11,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: accent,
-                                    ),
+                                  Icon(
+                                    LucideIcons.clock3,
+                                    size: 12,
+                                    color: accent,
                                   )
                                 else
                                   Container(
@@ -115,7 +114,7 @@ class JobSummaryCard extends StatelessWidget {
                                   ),
                                 const SizedBox(width: 5),
                                 Text(
-                                  checking ? 'Checking…' : job.status,
+                                  checking ? 'Under review' : job.status,
                                   style: TextStyle(
                                     color: accent,
                                     fontSize: 11,

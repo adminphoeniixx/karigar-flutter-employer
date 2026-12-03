@@ -208,11 +208,9 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
       // A closed job is already removed from the shared controller by the
       // manage screen. Avoid immediately fetching the possibly stale active
       // endpoint, which could otherwise put it back until an app restart.
-      if (result == JobPostResult.checking && mounted) {
-        await controller.load(nextStatus: 'draft');
-      } else if (result == JobPostResult.live && mounted) {
-        await controller.load(nextStatus: 'active');
-      } else if (result == true && mounted) {
+      // After "checking" or "live" the form has already loaded the right tab
+      // (Active when the check passed before "View my jobs" was tapped).
+      if (result == true && mounted) {
         await controller.load();
       }
     } catch (exception) {
@@ -283,11 +281,8 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
                           builder: (_) => const PostJobScreen(),
                         ),
                       );
-                      if (created == JobPostResult.checking && mounted) {
-                        await controller.load(nextStatus: 'draft');
-                      } else if (created == JobPostResult.live && mounted) {
-                        await controller.load(nextStatus: 'active');
-                      } else if (created == true && mounted) {
+                      // "checking" / "live": the form loaded the tab.
+                      if (created == true && mounted) {
                         await controller.load();
                       }
                     },

@@ -127,8 +127,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
       ...advancedFilters,
       if (tab == 3) 'rejected': 1,
     };
+    // A job picked under "Matching skills" is where the server measures
+    // distances from, so the business address is not sent then.
+    final matchesOneJob = int.tryParse('${filters['match_job'] ?? ''}') != null;
     final needsLocation =
-        filters['radius_km'] != null || filters['sort'] == 'nearest';
+        !matchesOneJob &&
+        (filters['radius_km'] != null || filters['sort'] == 'nearest');
     if (needsLocation) {
       final profileController = AppScope.of(context).profile;
       if (profileController.profile == null && !profileController.loading) {
@@ -546,6 +550,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
         initial: advancedFilters,
         categories: categories,
         initialCategory: category,
+        matchJobs: controller.matchJobs,
         workerVerificationEnabled:
             AppScope.of(context).dashboard.data?.workerVerificationEnabled ??
             true,
@@ -922,11 +927,13 @@ class _WorkerFiltersSheet extends StatefulWidget {
     required this.initial,
     required this.categories,
     required this.initialCategory,
+    required this.matchJobs,
     required this.workerVerificationEnabled,
   });
   final Map<String, dynamic> initial;
   final List<String> categories;
   final String initialCategory;
+  final List<Json> matchJobs;
   final bool workerVerificationEnabled;
 
   @override
@@ -944,6 +951,16 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
   String sort = 'best_match';
   late String selectedCategory;
 
+  /// "Matching skills": null = any, 'all' = every live job, or a job id.
+  String? matchJob;
+
+  Map<String, String> get _matchOptions => {
+    '': 'Any',
+    if (widget.matchJobs.isNotEmpty) 'all': 'Skills of all my live jobs',
+    for (final job in widget.matchJobs)
+      '${job['id']}': '${job['title']} · ${job['category']}',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -955,6 +972,8 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
     minWageController.text = '${widget.initial['wage_min'] ?? ''}';
     maxWageController.text = '${widget.initial['wage_max'] ?? ''}';
     sort = '${widget.initial['sort'] ?? 'best_match'}';
+    final initialMatch = widget.initial['match_job']?.toString();
+    matchJob = _matchOptions.containsKey(initialMatch) ? initialMatch : null;
     final languages = widget.initial['languages'];
     if (languages is Iterable) {
       selectedLanguages.addAll(languages.map((item) => '$item'));
@@ -1010,6 +1029,34 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
                     for (final value in widget.categories) value: value,
                   }, (value) => setState(() => selectedCategory = value)),
                 ),
+                const SizedBox(height: 16),
+                const _FilterLabel('Matching skills'),
+                _FilterSelect(
+                  _matchOptions[matchJob ?? ''] ?? 'Any',
+                  onTap: () => _pick<String>(
+                    'Matching skills',
+                    _matchOptions,
+                    (value) => setState(
+                      () => matchJob = value.isEmpty ? null : value,
+                    ),
+                  ),
+                ),
+                if (widget.matchJobs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Post a job to see karigars matching its skills.',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  )
+                else if (matchJob != null)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Karigars with this craft, or who applied to a similar job.',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 const _FilterLabel('Minimum experience'),
                 _FilterSelect(
@@ -1154,6 +1201,7 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
                   child: OutlinedButton(
                     onPressed: () => setState(() {
                       selectedCategory = 'All';
+                      matchJob = null;
                       verifiedOnly = false;
                       availableNow = false;
                       selectedLanguages.clear();
@@ -1179,6 +1227,7 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context, {
                       '_category': selectedCategory,
+                      if (matchJob != null) 'match_job': matchJob,
                       if (experienceMin != null)
                         'experience_min': experienceMin,
                       if (num.tryParse(minWageController.text) != null)

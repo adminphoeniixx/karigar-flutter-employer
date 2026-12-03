@@ -94,6 +94,6 @@ Job jobCard(EmployerJob job) => Job(
 String jobStatusLabel(EmployerJob job) => switch (job.moderation?['status']) {
   'pending' => 'Under review',
   'rejected' => 'Not approved',
-  'checking' => 'Checking…',
+  'checking' => 'Under review',
   _ => StatusPill.label(job.status),
 };

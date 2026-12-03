@@ -82,16 +82,27 @@ class _JobSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [BrandChip(job.category), StatusPill(job.status)],
-          ),
-          const SizedBox(height: 11),
-          Text(
-            job.title,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          // A job without a craft drew an empty chip (a blank circle), and
+          // the status now sits beside the title (QA 3 Dec).
+          if (job.category.trim().isNotEmpty) ...[
+            BrandChip(job.category),
+            const SizedBox(height: 11),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  job.title,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusPill(job.status),
+            ],
           ),
           const SizedBox(height: 5),
           Row(

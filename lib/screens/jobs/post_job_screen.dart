@@ -4080,14 +4080,25 @@ class _PostJobScreenState extends State<PostJobScreen> {
       ).api.saveJob(values, id: widget.job?.id);
       if (!mounted) return;
       if (response['code'] == 'job_checking') {
-        await _showJobCheckingDialog(
-          response['message']?.toString() ??
-              'We are running a quick safety check. Your job will go live in a minute or two.',
-        );
+        await _showJobCheckingDialog();
         // "View my jobs" means it: open the My Jobs tab, wherever the form
-        // was opened from (Home used to stay on Home).
+        // was opened from (Home used to stay on Home), with the list loaded
+        // again: from Home the tab still held the jobs from before the post.
+        // The check often passes in seconds, before the employer taps the
+        // button: then the job is already in Active, not in Drafts.
+        if (!mounted) return;
+        final jobs = AppScope.of(context).jobs;
+        final postedId = int.tryParse(
+          '${response['job'] is Map ? (response['job'] as Map)['id'] : ''}',
+        );
+        unawaited(() async {
+          await jobs.load(nextStatus: 'draft');
+          if (postedId != null && !jobs.items.any((j) => j.id == postedId)) {
+            await jobs.load(nextStatus: 'active');
+          }
+        }());
         shellTabRequest.value = 1;
-        if (mounted) Navigator.pop(context, JobPostResult.checking);
+        Navigator.pop(context, JobPostResult.checking);
         return;
       }
       if (response['code'] == 'job_under_review') {
@@ -4150,8 +4161,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
             ],
           ),
         );
+        if (!mounted) return;
+        unawaited(AppScope.of(context).jobs.load(nextStatus: 'active'));
         shellTabRequest.value = 1;
-        if (mounted) Navigator.pop(context, JobPostResult.live);
+        Navigator.pop(context, JobPostResult.live);
         return;
       }
       _message(
@@ -4291,7 +4304,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     }
   }
 
-  Future<void> _showJobCheckingDialog(String message) => showDialog<void>(
+  Future<void> _showJobCheckingDialog() => showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => Dialog(
@@ -4304,30 +4317,37 @@ class _PostJobScreenState extends State<PostJobScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Center(
-                // Keep both dimensions fixed so the spinner cannot be stretched
-                // by a dialog layout constraint on wider screens.
-                // A themed indicator with no size of its own drew as a dot
-                // on the phone; the explicit size and track keep it a ring.
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 4,
+              // A still icon, not a spinner: the spinner never stopped,
+              // so the popup looked stuck on loading (3 Dec).
+              Center(
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    color: AppColors.brand50,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    LucideIcons.clipboardCheck,
                     color: AppColors.primary,
-                    backgroundColor: AppColors.brand100,
-                    constraints: BoxConstraints.tightFor(width: 44, height: 44),
+                    size: 32,
                   ),
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               const Text(
-                'Checking your job',
+                'Job under review',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 14),
-              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              // An edit of a posted job charges nothing: no "Payment received".
+              Text(
+                widget.job != null && !editingDraft
+                    ? 'Changes saved. We’ll notify you once the updated job goes live.'
+                    : 'Payment received. We’ll notify you once it goes live.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 24),
               Align(
                 alignment: Alignment.center,
