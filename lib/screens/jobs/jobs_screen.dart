@@ -227,7 +227,7 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
       title: Text(context.tr('My Jobs')),
       actions: [
         IconButton(
-          tooltip: 'AI Interviews',
+          tooltip: context.tr('AI Interviews'),
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const AiInterviewsScreen()),
@@ -235,7 +235,7 @@ class _JobsScreenState extends State<JobsScreen> with WidgetsBindingObserver {
           icon: const Icon(LucideIcons.botMessageSquare),
         ),
         IconButton(
-          tooltip: 'AI Credits',
+          tooltip: context.tr('AI Credits'),
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const AiCreditsScreen()),
@@ -392,8 +392,12 @@ class _JobsHeader extends StatelessWidget {
                                   '$count ${count == 1 ? 'draft or job in review' : 'drafts & jobs in review'}',
                                 'closed' =>
                                   '$count closed ${count == 1 ? 'job' : 'jobs'}',
-                                _ =>
-                                  '$count live ${count == 1 ? 'job' : 'jobs'}',
+                                _ => context.trArgs(
+                                  count == 1
+                                      ? '{count} live job'
+                                      : '{count} live jobs',
+                                  {'count': '$count'},
+                                ),
                               },
                         maxLines: 1,
                         style: const TextStyle(
@@ -440,10 +444,10 @@ class _JobsHeader extends StatelessWidget {
         ),
 
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'JOB LISTINGS',
           style: TextStyle(
-            color: AppColors.muted,
+            color: context.mutedText,
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: .8,
@@ -560,7 +564,7 @@ class _EmptyJobs extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted, height: 1.35),
+            style: TextStyle(color: context.mutedText, height: 1.35),
           ),
         ],
       ),

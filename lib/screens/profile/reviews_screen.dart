@@ -89,9 +89,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                               ),
                               Text(
                                 'Based on ${summary['count'] ?? 0} karigar reviews',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppColors.muted,
+                                  color: context.mutedText,
                                 ),
                               ),
                             ],
@@ -156,10 +156,7 @@ class _Review extends StatelessWidget {
           const SizedBox(height: 8),
           Text(text, style: const TextStyle(fontSize: 14, height: 1.5)),
           const SizedBox(height: 8),
-          Text(
-            date,
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
-          ),
+          Text(date, style: TextStyle(fontSize: 12, color: context.mutedText)),
         ],
       ),
     ),

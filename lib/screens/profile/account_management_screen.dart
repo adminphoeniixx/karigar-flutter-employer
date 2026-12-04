@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 import '../../widgets/localized_text.dart';
@@ -125,7 +126,7 @@ class _DeviceSessionsScreenState extends State<DeviceSessionsScreen> {
                       title: Text('${session['device'] ?? 'Unknown device'}'),
                       subtitle: Text(_sessionLine(session)),
                       trailing: IconButton(
-                        tooltip: 'Sign out',
+                        tooltip: context.tr('Sign out'),
                         onPressed: () => _remove(session),
                         icon: const Icon(LucideIcons.logOut),
                       ),
@@ -193,18 +194,20 @@ class _TeamMembersScreenState extends State<TeamMembersScreen> {
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(labelText: context.tr('Name')),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
                 maxLength: 10,
-                decoration: const InputDecoration(labelText: 'Mobile number'),
+                decoration: InputDecoration(
+                  labelText: context.tr('Mobile number'),
+                ),
               ),
               DropdownButtonFormField<String>(
                 initialValue: role,
-                decoration: const InputDecoration(labelText: 'Role'),
+                decoration: InputDecoration(labelText: context.tr('Role')),
                 items: roles
                     .map(
                       (value) => DropdownMenuItem(

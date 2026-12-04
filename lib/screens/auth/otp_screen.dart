@@ -2,6 +2,7 @@ import 'package:employer_kariger_app/controllers/auth_controller.dart'
     show employerNeedsRegistration;
 import 'dart:async';
 
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../../widgets/localized_text.dart';
 import 'package:flutter/services.dart';
@@ -379,7 +380,7 @@ class _PhoneForm extends StatelessWidget {
                   keyboardType: TextInputType.phone,
                   maxLength: 10,
                   decoration: InputDecoration(
-                    hintText: 'Enter the 10 digit mobile',
+                    hintText: context.tr('Enter the 10 digit mobile'),
                     counterText: '',
                     filled: false,
                     border: InputBorder.none,

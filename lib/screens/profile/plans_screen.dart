@@ -4,6 +4,7 @@ import '../../core/api/api_exception.dart';
 import 'package:employer_kariger_app/core/analytics/meta_analytics.dart';
 import '../../core/billing/billing.dart';
 import '../../models/api_models.dart';
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../../widgets/localized_text.dart';
 import 'package:flutter/services.dart';
@@ -361,9 +362,11 @@ class _PlansScreenState extends State<PlansScreen> {
           controller: controller,
           autofocus: true,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(
-            hintText: 'accounts@company.com',
-            helperText: 'We will email each tax invoice to this address.',
+          decoration: InputDecoration(
+            hintText: context.tr('accounts@company.com'),
+            helperText: context.tr(
+              'We will email each tax invoice to this address.',
+            ),
           ),
         ),
         actions: [
@@ -443,7 +446,7 @@ class _PlansScreenState extends State<PlansScreen> {
                     const SizedBox(height: 12),
                     Text(
                       'Your ${running['plan']} plan'
-                      '${runningEnds == null ? '' : ' (till ${MaterialLocalizations.of(context).formatMediumDate(runningEnds.toLocal())})'}'
+                      '${runningEnds == null ? '' : ' (till ${dayMonthYear(runningEnds)})'}'
                       ' ends as soon as this one starts. Its remaining days are not carried over.',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
@@ -475,7 +478,7 @@ class _PlansScreenState extends State<PlansScreen> {
     final used = usage['used'] ?? 0;
     final limit = usage['limit'] ?? 0;
     return '$used of $limit job post${limit == 1 ? '' : 's'} used'
-        '${reset == null ? '' : ' · resets ${MaterialLocalizations.of(context).formatShortDate(reset.toLocal())}'}';
+        '${reset == null ? '' : ' · resets ${dayMonthYear(reset)}'}';
   }
 
   void _checkoutUnavailable() {
@@ -680,7 +683,7 @@ class _PlansScreenState extends State<PlansScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      'Database unlocks renew on ${MaterialLocalizations.of(context).formatMediumDate(reset.toLocal())}',
+                      'Database unlocks renew on ${dayMonthYear(reset)}',
                     ),
                   ),
                 if (jobPosts != null && jobPosts!['unlimited'] != true)
@@ -864,10 +867,7 @@ class _AiCallsSection extends StatelessWidget {
         ...rules.map(
           (rule) => Padding(
             padding: const EdgeInsets.only(bottom: 5),
-            child: Text(
-              '• $rule',
-              style: const TextStyle(color: AppColors.muted),
-            ),
+            child: Text('• $rule', style: TextStyle(color: context.mutedText)),
           ),
         ),
       ],
@@ -916,7 +916,7 @@ class _AiCallPackCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           '${pack['total_credits'] ?? pack['credits'] ?? 0} credits${(pack['bonus_credits'] as num? ?? 0) > 0 ? ' (incl. ${pack['bonus_credits']} bonus)' : ''} · ≈ ${pack['minutes'] ?? 0} min of calls',
-          style: const TextStyle(color: AppColors.muted),
+          style: TextStyle(color: context.mutedText),
         ),
         const SizedBox(height: 8),
         Text(
@@ -989,7 +989,7 @@ class _ActivePlanBanner extends StatelessWidget {
                 if (willNotRenew && endsAt != null) ...[
                   const SizedBox(height: 3),
                   Text(
-                    'Ends on ${MaterialLocalizations.of(context).formatMediumDate(endsAt.toLocal())}, will not renew',
+                    'Ends on ${dayMonthYear(endsAt)}, will not renew',
                     style: TextStyle(
                       color: colors.onPrimaryContainer.withValues(alpha: .78),
                       fontSize: 12,
@@ -1276,7 +1276,13 @@ class _PlanState extends State<_Plan> {
               '+ ${percent(widget.gstPercent)}% GST · ${money(plan['price_with_gst'])} total',
             ),
           const SizedBox(height: 12),
-          if (jobLiveDays != null && jobLiveDays > 0)
+          // Said once: "1 job post, live for 15 days" in the list already
+          // tells it, under "Valid for 15 days" (QA 4 Dec 2026).
+          if (jobLiveDays != null &&
+              jobLiveDays > 0 &&
+              !featureLabels.any(
+                (feature) => feature.contains('live for $jobLiveDays day'),
+              ))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(

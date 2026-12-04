@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/widgets/common.dart' show dayMonthYear;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -436,7 +437,7 @@ class _MaintenanceScreen extends StatelessWidget {
                 if (until != null) ...[
                   const SizedBox(height: 14),
                   Text(
-                    'Expected back by ${MaterialLocalizations.of(context).formatMediumDate(until!)}',
+                    'Expected back by ${dayMonthYear(until!)}',
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ],

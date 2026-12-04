@@ -374,8 +374,13 @@ class EmployerApiService {
   Future<Json> contacts(String source, Map<String, dynamic> filters) =>
       client.get('/employer/contacts/$source', query: filters);
 
-  Future<Json> worker(int id) async {
-    final response = await client.get('/employer/workers/$id');
+  /// [jobId]: measure the distance from this job (an applicant's own job),
+  /// not the employer's newest one (QA 4 Dec 2026).
+  Future<Json> worker(int id, {int? jobId}) async {
+    final response = await client.get(
+      '/employer/workers/$id',
+      query: jobId == null ? null : {'job_id': '$jobId'},
+    );
     return response;
   }
 

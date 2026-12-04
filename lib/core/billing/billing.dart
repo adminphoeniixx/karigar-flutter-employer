@@ -4,10 +4,13 @@ import '../data.dart';
 export '../data.dart' show indianDigits;
 
 /// "₹1,178.82": rupees with Indian grouping and paise.
+/// "₹499" for whole rupees, "₹588.82" with paise: the app said "₹499.00"
+/// where the plans and the website say "₹499" (QA 4 Dec 2026).
 String money(dynamic value) {
   final fixed = asDouble(value).toStringAsFixed(2);
   final dot = fixed.indexOf('.');
-  return '₹${indianDigits(int.parse(fixed.substring(0, dot)))}${fixed.substring(dot)}';
+  final paise = fixed.substring(dot);
+  return '₹${indianDigits(int.parse(fixed.substring(0, dot)))}${paise == '.00' ? '' : paise}';
 }
 
 String percent(dynamic value) =>

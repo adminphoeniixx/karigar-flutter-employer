@@ -411,7 +411,7 @@ class _ProfileSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title.toUpperCase(),
+            context.tr(title).toUpperCase(),
             style: TextStyle(
               color: colors.onSurfaceVariant,
               fontSize: 11,
@@ -435,7 +435,7 @@ class _ProfileSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
     child: Text(
-      title.toUpperCase(),
+      context.tr(title).toUpperCase(),
       style: TextStyle(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 11,

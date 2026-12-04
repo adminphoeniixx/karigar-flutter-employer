@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -300,7 +301,7 @@ class _AiCallSettingsScreenState extends State<AiCallSettingsScreen> {
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     onChanged: (v) => _set('daily_limit', int.tryParse(v) ?? 0),
-                    decoration: const InputDecoration(hintText: '0'),
+                    decoration: InputDecoration(hintText: context.tr('0')),
                   ),
                 ),
               ],

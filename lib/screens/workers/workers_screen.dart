@@ -29,6 +29,15 @@ class WorkersScreen extends StatefulWidget {
 class _WorkersScreenState extends State<WorkersScreen> {
   int tab = 0;
   Json contactCounts = {};
+  final _tabKeys = List.generate(4, (_) => GlobalKey());
+
+  /// "Rejected · 1", or just "Rejected" until the count has loaded: it read
+  /// "Rejected · 0" while the web said 1 (QA 4 Dec 2026).
+  String _counted(String label, String key) {
+    final count = contactCounts[key];
+    return count == null ? context.tr(label) : '${context.tr(label)} · $count';
+  }
+
   int? unlocking;
   int? rejecting;
   String query = '';
@@ -50,6 +59,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
   void initState() {
     super.initState();
     tab = widget.initialTab.clamp(0, 3);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tabContext = _tabKeys[tab].currentContext;
+      if (tabContext != null && tab != 0) {
+        Scrollable.ensureVisible(tabContext, alignment: .5);
+      }
+    });
   }
 
   @override
@@ -231,10 +246,14 @@ class _WorkersScreenState extends State<WorkersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: SizedBox(
               height: 38,
+              // Find, Database, Applicants, Rejected. The tab a tile
+              // opened (Applicants) sat off-screen at the right edge, cut to
+              // "Ap" (QA 4 Dec 2026): it is scrolled into view now.
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
                   _DirectoryTab(
+                    key: _tabKeys[0],
                     label: 'Find',
                     selected: tab == 0,
                     onSelected: () {
@@ -244,25 +263,27 @@ class _WorkersScreenState extends State<WorkersScreen> {
                   ),
                   const SizedBox(width: 8),
                   _DirectoryTab(
-                    label: 'Rejected · ${contactCounts['rejected_count'] ?? 0}',
-                    selected: tab == 3,
-                    onSelected: () {
-                      setState(() => tab = 3);
-                      _search();
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _DirectoryTab(
-                    label: 'Database · ${contactCounts['database_total'] ?? 0}',
+                    key: _tabKeys[1],
+                    label: _counted('Database', 'database_total'),
                     selected: tab == 1,
                     onSelected: () => setState(() => tab = 1),
                   ),
                   const SizedBox(width: 8),
                   _DirectoryTab(
-                    label:
-                        'Applicants · ${contactCounts['applicants_total'] ?? 0}',
+                    key: _tabKeys[2],
+                    label: _counted('Applicants', 'applicants_total'),
                     selected: tab == 2,
                     onSelected: () => setState(() => tab = 2),
+                  ),
+                  const SizedBox(width: 8),
+                  _DirectoryTab(
+                    key: _tabKeys[3],
+                    label: _counted('Rejected', 'rejected_count'),
+                    selected: tab == 3,
+                    onSelected: () {
+                      setState(() => tab = 3);
+                      _search();
+                    },
                   ),
                 ],
               ),
@@ -309,7 +330,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                 context,
                               ).colorScheme.onSurfaceVariant,
                             ),
-                            hintText: 'Search skill, trade, name...',
+                            hintText: context.tr(
+                              'Search skill, trade, name...',
+                            ),
                             hintStyle: TextStyle(
                               fontSize: 14,
                               color: Theme.of(
@@ -408,8 +431,8 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                   (controller.total == 0 && visible.length == 1)
                               ? '1 karigar found'
                               : '${_grouped(controller.total == 0 ? visible.length : controller.total)} karigars found',
-                          style: const TextStyle(
-                            color: AppColors.muted,
+                          style: TextStyle(
+                            color: context.mutedText,
                             fontSize: 11.5,
                           ),
                         ),
@@ -420,8 +443,8 @@ class _WorkersScreenState extends State<WorkersScreen> {
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(
                             'Distances from your job: ${controller.originLabel}',
-                            style: const TextStyle(
-                              color: AppColors.muted,
+                            style: TextStyle(
+                              color: context.mutedText,
                               fontSize: 11.5,
                             ),
                           ),
@@ -569,6 +592,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
 
 class _DirectoryTab extends StatelessWidget {
   const _DirectoryTab({
+    super.key,
     required this.label,
     required this.selected,
     required this.onSelected,
@@ -622,10 +646,10 @@ class _EmptyWorkerResults extends StatelessWidget {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 5),
-          const Text(
+          Text(
             'Try changing your search or filters.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+            style: TextStyle(color: context.mutedText, fontSize: 12.5),
           ),
         ],
       ),
@@ -736,8 +760,8 @@ class _WorkerResultCard extends StatelessWidget {
                           if (data.reviews > 0)
                             '★ ${data.rating} (${data.reviews})',
                         ].join(' · '),
-                        style: const TextStyle(
-                          color: AppColors.muted,
+                        style: TextStyle(
+                          color: context.mutedText,
                           fontSize: 11,
                         ),
                       ),
@@ -746,10 +770,10 @@ class _WorkerResultCard extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         runSpacing: 4,
                         children: [
-                          const Icon(
+                          Icon(
                             LucideIcons.mapPin,
                             size: 15,
-                            color: AppColors.muted,
+                            color: context.mutedText,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -760,8 +784,8 @@ class _WorkerResultCard extends StatelessWidget {
                                 .whereType<String>()
                                 .where((value) => value.isNotEmpty)
                                 .join(' · '),
-                            style: const TextStyle(
-                              color: AppColors.muted,
+                            style: TextStyle(
+                              color: context.mutedText,
                               fontSize: 11.5,
                             ),
                           ),
@@ -837,17 +861,17 @@ class _WorkerResultCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   'Unlocked by ${data.profile.unlockedByCount} other HR${data.profile.unlockedByCount == 1 ? '' : 's'}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                  style: TextStyle(color: context.mutedText, fontSize: 12),
                 ),
               ),
             if (data.profile.contactUnlocked) ...[
               const Divider(height: 18),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.phone_outlined,
                     size: 16,
-                    color: AppColors.muted,
+                    color: context.mutedText,
                   ),
                   const SizedBox(width: 7),
                   Expanded(
@@ -1036,25 +1060,24 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
                   onTap: () => _pick<String>(
                     'Matching skills',
                     _matchOptions,
-                    (value) => setState(
-                      () => matchJob = value.isEmpty ? null : value,
-                    ),
+                    (value) =>
+                        setState(() => matchJob = value.isEmpty ? null : value),
                   ),
                 ),
                 if (widget.matchJobs.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
                       'Post a job to see karigars matching its skills.',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: TextStyle(fontSize: 12, color: context.mutedText),
                     ),
                   )
                 else if (matchJob != null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
                       'Karigars with this craft, or who applied to a similar job.',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: TextStyle(fontSize: 12, color: context.mutedText),
                     ),
                   ),
                 const SizedBox(height: 16),
@@ -1145,7 +1168,7 @@ class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
                               style: TextStyle(
                                 color: selected
                                     ? AppColors.brandDark
-                                    : AppColors.muted,
+                                    : context.mutedText,
                                 fontSize: 12.5,
                               ),
                             ),
@@ -1345,11 +1368,11 @@ class _WageField extends StatelessWidget {
       keyboardType: TextInputType.number,
       decoration: InputDecoration(
         prefixIconConstraints: const BoxConstraints(minWidth: 32),
-        prefixIcon: const Center(
+        prefixIcon: Center(
           widthFactor: 1,
           child: Text(
             '₹',
-            style: TextStyle(color: AppColors.muted, fontSize: 14),
+            style: TextStyle(color: context.mutedText, fontSize: 14),
           ),
         ),
         hintText: hint,

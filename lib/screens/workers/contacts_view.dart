@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:employer_kariger_app/core/push/push_router.dart' as router;
 import 'package:employer_kariger_app/core/api/api_exception.dart';
@@ -197,7 +198,7 @@ class _ContactsViewState extends State<ContactsView> {
                     DropdownButtonFormField<String>(
                       initialValue: draft['job']?.toString(),
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Job'),
+                      decoration: InputDecoration(labelText: context.tr('Job')),
                       items: [
                         const DropdownMenuItem(
                           value: '',
@@ -301,7 +302,7 @@ class _ContactsViewState extends State<ContactsView> {
             controller: search,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
-              hintText: 'Search name or phone',
+              hintText: context.tr('Search name or phone'),
               prefixIcon: const Icon(LucideIcons.search, size: 18),
               suffixIcon: IconButton(
                 onPressed: _load,
@@ -359,9 +360,7 @@ class _ContactsViewState extends State<ContactsView> {
                           '${usage['remaining'] ?? 'Unlimited'} unlocks left',
                         ),
                         if (reset != null)
-                          Text(
-                            'Renews ${MaterialLocalizations.of(context).formatMediumDate(reset.toLocal())}',
-                          ),
+                          Text('Renews ${dayMonthYear(reset)}'),
                       ],
                     ],
                   ),
@@ -437,9 +436,9 @@ class _ContactsViewState extends State<ContactsView> {
                                         (v) => v != null && '$v'.isNotEmpty,
                                       )
                                       .join(', '),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.muted,
+                                    color: context.mutedText,
                                   ),
                                 ),
                               ],
@@ -481,18 +480,18 @@ class _ContactsViewState extends State<ContactsView> {
                       const SizedBox(height: 8),
                       if (asStrings(row['skills']).isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               LucideIcons.sparkles,
                               size: 13,
-                              color: AppColors.muted,
+                              color: context.mutedText,
                             ),
                             SizedBox(width: 5),
                             Text(
                               'Skills',
                               style: TextStyle(
-                                color: AppColors.muted,
+                                color: context.mutedText,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -514,10 +513,10 @@ class _ContactsViewState extends State<ContactsView> {
                         const Divider(height: 18),
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.phone_outlined,
                               size: 16,
-                              color: AppColors.muted,
+                              color: context.mutedText,
                             ),
                             const SizedBox(width: 7),
                             Expanded(
@@ -541,8 +540,10 @@ class _ContactsViewState extends State<ContactsView> {
                       TextButton(
                         onPressed: () => _open(row),
                         child: Text(
+                          // Opens the job's applicant list; a bare
+                          // "Applicants" read like a stray heading.
                           widget.source == 'applicants'
-                              ? 'Applicants'
+                              ? 'Open job'
                               : 'View profile',
                         ),
                       ),
@@ -605,8 +606,8 @@ class _ContactsHeader extends StatelessWidget {
             children: [
               Text(
                 applicants ? 'APPLICATIONS' : 'SAVED CONTACTS',
-                style: const TextStyle(
-                  color: AppColors.muted,
+                style: TextStyle(
+                  color: context.mutedText,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: .8,
@@ -627,7 +628,7 @@ class _ContactsHeader extends StatelessWidget {
                 applicants
                     ? 'Review every candidate in one place.'
                     : 'Your unlocked karigar contacts.',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                style: TextStyle(fontSize: 11.5, color: context.mutedText),
               ),
             ],
           ),

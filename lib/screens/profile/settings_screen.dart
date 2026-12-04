@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' as material;
 import 'package:flutter/material.dart' hide Text;
 import '../../widgets/localized_text.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -368,7 +369,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ...languageCodes.map(
                 (code) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(AppLanguage.label(code)),
+                  // Each language in its own script: "English" read "अंग्रेज़ी" in Hindi.
+                  title: material.Text(AppLanguage.label(code)),
                   trailing: code == appLanguage.locale.languageCode
                       ? const Icon(LucideIcons.check, color: AppColors.primary)
                       : null,

@@ -60,7 +60,9 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
 
   Future<void> _loadProfile() async {
     try {
-      final response = await AppScope.of(context).api.worker(widget.profileId!);
+      final response = await AppScope.of(
+        context,
+      ).api.worker(widget.profileId!, jobId: widget.jobId);
       final worker = response['worker'];
       if (worker is! Map || !mounted) return;
       final values = Map<String, dynamic>.from(worker);
@@ -314,20 +316,24 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                           CircleAvatar(
                             radius: 28,
                             backgroundColor: AppColors.brand100,
-                            backgroundImage:
+                            // foregroundImage: a photo that fails to load
+                            // leaves the initials, not a blank circle.
+                            foregroundImage:
                                 details?.avatarUrl?.trim().isNotEmpty == true
                                 ? NetworkImage(details!.avatarUrl!)
                                 : null,
-                            child: details?.avatarUrl?.trim().isNotEmpty == true
-                                ? null
-                                : Text(
-                                    initials.isEmpty ? 'K' : initials,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandDark,
-                                    ),
-                                  ),
+                            onForegroundImageError:
+                                details?.avatarUrl?.trim().isNotEmpty == true
+                                ? (_, _) {}
+                                : null,
+                            child: Text(
+                              initials.isEmpty ? 'K' : initials,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.brandDark,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -417,13 +423,13 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'CONTACT & ACTIONS',
                                 style: TextStyle(
                                   fontSize: 11,
                                   letterSpacing: .7,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.muted,
+                                  color: context.mutedText,
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -447,11 +453,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'Contact number',
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: AppColors.muted,
+                                            color: context.mutedText,
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -523,7 +529,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                       ),
                       // The list card had these; the profile only had
                       // Unlock.
-                      if (widget.profileId != null && profile != null) ...[
+                      // Opened from an applicant: the Karigar Database's
+                      // invite / not interested don't apply (QA 4 Dec 2026).
+                      if (widget.profileId != null &&
+                          profile != null &&
+                          !widget.alwaysShowContact) ...[
                         const SizedBox(height: 10),
                         Row(
                           children: [
@@ -707,11 +717,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Spoken languages',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.muted,
+                                        color: context.mutedText,
                                       ),
                                     ),
                                     const SizedBox(height: 7),
@@ -773,7 +783,7 @@ class _InfoTile extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(color: AppColors.muted, fontSize: 11),
+              style: TextStyle(color: context.mutedText, fontSize: 11),
             ),
             const SizedBox(height: 2),
             Text(

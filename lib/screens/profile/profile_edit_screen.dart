@@ -3,6 +3,7 @@ import 'package:employer_kariger_app/core/gstin.dart';
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import '../../widgets/localized_text.dart';
@@ -518,9 +519,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                         controller: stateController,
                         readOnly: true,
                         onTap: _pickState,
-                        decoration: const InputDecoration(
-                          labelText: 'State',
-                          hintText: 'Select state',
+                        decoration: InputDecoration(
+                          labelText: context.tr('State'),
+                          hintText: context.tr('Select state'),
                           suffixIcon: Icon(Icons.expand_more),
                         ),
                       ),
@@ -531,9 +532,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                         controller: cityController,
                         readOnly: true,
                         onTap: _pickCity,
-                        decoration: const InputDecoration(
-                          labelText: 'City',
-                          hintText: 'Type a city name',
+                        decoration: InputDecoration(
+                          labelText: context.tr('City'),
+                          hintText: context.tr('Type a city name'),
                           suffixIcon: Icon(Icons.search),
                         ),
                       ),

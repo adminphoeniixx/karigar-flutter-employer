@@ -143,8 +143,8 @@ class _MatchedWorkersScreenState extends State<MatchedWorkersScreen> {
                                             if (worker.rating.average > 0)
                                               '★ ${worker.rating.average.toStringAsFixed(1)}',
                                           ].join(' · '),
-                                          style: const TextStyle(
-                                            color: AppColors.muted,
+                                          style: TextStyle(
+                                            color: context.mutedText,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -281,7 +281,7 @@ class ApplicantScreeningCallPanel extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 '${_duration(item['duration_seconds'])} · $charged credits',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                style: TextStyle(fontSize: 12, color: context.mutedText),
               ),
             ),
           if (canRead) ...[
@@ -379,7 +379,7 @@ class InterviewReminderCallPanel extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               '${item['called_label']} · ${item['credits_charged'] ?? 0} credits',
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
           ],
         ],
@@ -685,10 +685,7 @@ class _CallRecordingPlayerState extends State<_CallRecordingPlayer> {
                     ),
                     Text(
                       '${_time(position)} / ${_time(duration)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: context.mutedText),
                     ),
                   ],
                 ),
@@ -736,9 +733,9 @@ class _ConversationBubble extends StatelessWidget {
           children: [
             Text(
               agent ? 'AI assistant' : workerName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: AppColors.muted,
+                color: context.mutedText,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -944,7 +941,7 @@ class _ScreeningCallsScreenState extends State<ScreeningCallsScreen> {
                   Text(
                     blockerLabels[blockedBecause] ?? blockedBecause!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: context.mutedText),
                   ),
                   if (blockedBecause == 'no_credits')
                     TextButton(
@@ -983,9 +980,7 @@ class _ScreeningCallsScreenState extends State<ScreeningCallsScreen> {
                                 padding: const EdgeInsets.only(top: 5),
                                 child: Text(
                                   '${_duration(call['duration_seconds'])} · ${call['credits_charged']} credits',
-                                  style: const TextStyle(
-                                    color: AppColors.muted,
-                                  ),
+                                  style: TextStyle(color: context.mutedText),
                                 ),
                               ),
                             if (call['has_conversation'] == true &&
@@ -1014,7 +1009,7 @@ class _ScreeningCallsScreenState extends State<ScreeningCallsScreen> {
                               const SizedBox(height: 7),
                               Text(
                                 'Proposed: ${call['proposed_interview_label']}',
-                                style: const TextStyle(color: AppColors.muted),
+                                style: TextStyle(color: context.mutedText),
                               ),
                             ],
                             if (call['awaiting_confirmation'] == true) ...[

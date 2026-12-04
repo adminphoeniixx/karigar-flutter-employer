@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -27,7 +28,7 @@ class AiCreditsSuccessScreen extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton(
-                  tooltip: 'Close',
+                  tooltip: context.tr('Close'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -56,8 +57,8 @@ class AiCreditsSuccessScreen extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.muted,
+                style: TextStyle(
+                  color: context.mutedText,
                   fontSize: 15,
                   height: 1.45,
                 ),
@@ -74,10 +75,10 @@ class AiCreditsSuccessScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         'YOUR NEW BALANCE',
                         style: TextStyle(
-                          color: AppColors.muted,
+                          color: context.mutedText,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: .8,
@@ -95,17 +96,17 @@ class AiCreditsSuccessScreen extends StatelessWidget {
                       if (minutes != null)
                         Text(
                           'about $minutes min of calling',
-                          style: const TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.mutedText),
                         ),
                     ],
                   ),
                 ),
               ],
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Your GST invoice will be sent to your billing email.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                style: TextStyle(color: context.mutedText, fontSize: 12.5),
               ),
               const Spacer(),
               SizedBox(

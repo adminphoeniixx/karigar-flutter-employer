@@ -360,10 +360,10 @@ class _EmptyOrders extends StatelessWidget {
         const SizedBox(height: 16),
         Text('No orders yet', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Your plan checkouts, renewals and invoices will appear here.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted, height: 1.35),
+          style: TextStyle(color: context.mutedText, height: 1.35),
         ),
       ],
     ),

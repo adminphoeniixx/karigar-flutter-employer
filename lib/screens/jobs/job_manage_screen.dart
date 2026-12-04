@@ -55,10 +55,7 @@ class _OfferSentCard extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             if (wage != null) Text('Salary · ${monthlyWage(wage)}'),
-            if (date != null)
-              Text(
-                'Joining · ${MaterialLocalizations.of(context).formatMediumDate(date)}',
-              ),
+            if (date != null) Text('Joining · ${dayMonthYear(date)}'),
             if (message?.isNotEmpty == true) ...[
               const SizedBox(height: 4),
               Text(message!),
@@ -107,33 +104,22 @@ class _JobSummaryCard extends StatelessWidget {
           const SizedBox(height: 5),
           Row(
             children: [
-              const Icon(
-                LucideIcons.indianRupee,
-                size: 15,
-                color: AppColors.muted,
-              ),
+              Icon(LucideIcons.wallet, size: 15, color: context.mutedText),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   context.trWage(job.wage),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 12.5, color: context.mutedText),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 12),
-              const Icon(
-                LucideIcons.usersRound,
-                size: 15,
-                color: AppColors.muted,
-              ),
+              Icon(LucideIcons.usersRound, size: 15, color: context.mutedText),
               const SizedBox(width: 4),
               Text(
                 context.trOpenings(job.openings),
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                style: TextStyle(fontSize: 12.5, color: context.mutedText),
               ),
             ],
           ),
@@ -146,7 +132,7 @@ class _JobSummaryCard extends StatelessWidget {
                   .where((value) => value.isNotEmpty)
                   .map(context.tr)
                   .join(' · '),
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
           ],
         ],
@@ -204,17 +190,14 @@ class _RejectionPanel extends StatelessWidget {
                     note,
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.muted,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.mutedText),
                   ),
                 ],
                 if (byAi) ...[
                   const SizedBox(height: 3),
-                  const Text(
+                  Text(
                     'Think the AI got it wrong? Shortlist them again.',
-                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: TextStyle(fontSize: 12, color: context.mutedText),
                   ),
                 ],
               ],
@@ -268,20 +251,14 @@ class _InterviewPanel extends StatelessWidget {
                 if (mode.isNotEmpty)
                   Text(
                     mode,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.muted,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.mutedText),
                   ),
                 if (note.isNotEmpty)
                   Text(
                     note,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.muted,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.mutedText),
                   ),
               ],
             ),
@@ -331,9 +308,9 @@ class _JobMetrics extends StatelessWidget {
                               item.$1,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.muted,
+                                color: context.mutedText,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -462,7 +439,7 @@ class _JobManageScreenState extends State<JobManageScreen> {
       _message('${response['message'] ?? 'Applicant shortlisted.'}');
       // Reload the applicant returned by the server so its new screening_call
       // is rendered immediately (Dialing or Scheduled).
-      await _load();
+      await _load(quiet: true);
     } catch (exception) {
       _message(errorText(exception));
     }
@@ -528,9 +505,9 @@ class _JobManageScreenState extends State<JobManageScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Why? Only you see the reason. The karigar is just told they were not selected.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                    style: TextStyle(color: context.mutedText, fontSize: 13),
                   ),
                   const SizedBox(height: 14),
                   Wrap(
@@ -551,10 +528,27 @@ class _JobManageScreenState extends State<JobManageScreen> {
                     controller: note,
                     maxLength: 500,
                     maxLines: 2,
+                    // Keep the Reject button above the keyboard too, and
+                    // don't count leading spaces (QA 4 Dec 2026).
+                    scrollPadding: const EdgeInsets.only(bottom: 140),
+                    buildCounter:
+                        (
+                          _, {
+                          required currentLength,
+                          required isFocused,
+                          maxLength,
+                        }) => Text(
+                          '${note.text.trimLeft().length}/${maxLength ?? 500}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
                     onChanged: (_) => setSheetState(() {}),
                     decoration: InputDecoration(
-                      labelText: needsNote ? 'Reason *' : 'Note (optional)',
-                      hintText: 'e.g. Wants ₹30,000, we pay ₹18,000',
+                      labelText: context.tr(
+                        needsNote ? 'Reason *' : 'Note (optional)',
+                      ),
+                      hintText: context.tr(
+                        'e.g. Wants ₹30,000, we pay ₹18,000',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -588,7 +582,7 @@ class _JobManageScreenState extends State<JobManageScreen> {
       ),
     );
     final noteText = note.text.trim();
-    note.dispose();
+    disposeAfterClose([note]);
     if (confirmed != true || !mounted) return;
     try {
       await AppScope.of(context).api.applicantStatus(
@@ -597,23 +591,24 @@ class _JobManageScreenState extends State<JobManageScreen> {
         reason: reason,
         note: noteText.isEmpty ? null : noteText,
       );
-      await _load();
+      await _load(quiet: true);
     } catch (exception) {
       _message(errorText(exception));
     }
   }
 
-  /// Move a booked interview. The server tells the karigar the old and the
-  /// new time, and the day's reminder follows the new time.
+  /// Book an interview for a shortlisted applicant, or move / change a booked
+  /// one: date, time, how (workplace, phone, video) and a note. The server
+  /// tells the karigar what changed (QA 4 Dec 2026: the app could only move
+  /// an interview the AI call had booked, never set one).
   Future<void> _reschedule(Applicant applicant) async {
+    final booked = applicant.interview;
     // interview_at is Indian wall-clock as typed: read the digits, never
     // convert time zones.
-    final current = DateTime.tryParse(
-      '${applicant.interview?['at'] ?? ''}',
-    )?.toUtc();
+    final current = DateTime.tryParse('${booked?['at'] ?? ''}')?.toUtc();
     final now = DateTime.now();
-    final initial = current == null
-        ? now.add(const Duration(days: 1))
+    var at = current == null
+        ? DateTime(now.year, now.month, now.day + 1, 11)
         : DateTime(
             current.year,
             current.month,
@@ -621,40 +616,163 @@ class _JobManageScreenState extends State<JobManageScreen> {
             current.hour,
             current.minute,
           );
-    final date = await showDatePicker(
+    var mode = '${booked?['mode'] ?? 'site'}';
+    if (!const ['site', 'phone', 'video'].contains(mode)) mode = 'site';
+    final note = TextEditingController(text: booked?['note']?.toString() ?? '');
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
-      initialDate: initial.isBefore(now) ? now : initial,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 365)),
-      helpText: 'New interview date',
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            20 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  booked == null ? 'Schedule interview' : 'Change interview',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${applicant.worker.name} · ${job.title}',
+                  style: TextStyle(color: context.mutedText, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate: at.isBefore(now) ? now : at,
+                            firstDate: DateTime(now.year, now.month, now.day),
+                            lastDate: now.add(const Duration(days: 365)),
+                          );
+                          if (date != null) {
+                            setSheet(
+                              () => at = DateTime(
+                                date.year,
+                                date.month,
+                                date.day,
+                                at.hour,
+                                at.minute,
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(LucideIcons.calendarDays, size: 17),
+                        label: Text(_dateLabel(at)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final time = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay.fromDateTime(at),
+                          );
+                          if (time != null) {
+                            setSheet(
+                              () => at = DateTime(
+                                at.year,
+                                at.month,
+                                at.day,
+                                time.hour,
+                                time.minute,
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(LucideIcons.clock, size: 17),
+                        label: Text(TimeOfDay.fromDateTime(at).format(context)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'How',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final option in const [
+                      ('site', 'At workplace', LucideIcons.mapPin),
+                      ('phone', 'Phone call', LucideIcons.phone),
+                      ('video', 'Video call', LucideIcons.video),
+                    ])
+                      ChoiceChip(
+                        avatar: Icon(option.$3, size: 16),
+                        label: Text(option.$2),
+                        selected: mode == option.$1,
+                        onSelected: (_) => setSheet(() => mode = option.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: note,
+                  maxLines: 2,
+                  maxLength: 1000,
+                  decoration: InputDecoration(
+                    labelText: context.tr('Note for the karigar (optional)'),
+                    hintText: context.tr('e.g. Ask for Ramesh at gate 2'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      if (!at.isAfter(DateTime.now())) {
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('Pick a time in the future.'),
+                          ),
+                        );
+                        return;
+                      }
+                      Navigator.pop(sheetContext, true);
+                    },
+                    child: Text(
+                      booked == null ? 'Send interview invite' : 'Save changes',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-      helpText: 'New interview time',
-    );
-    if (time == null || !mounted) return;
-    final at = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    if (!at.isAfter(now)) {
-      _message('Pick a time in the future.');
-      return;
-    }
+    final noteText = note.text.trim();
+    disposeAfterClose([note]);
+    if (confirmed != true || !mounted) return;
     try {
       final response = await AppScope.of(context).api.scheduleInterview(
         applicant.id,
         interviewAt: at.toIso8601String(),
-        mode: '${applicant.interview?['mode'] ?? 'site'}',
-        note: applicant.interview?['note']?.toString(),
+        mode: mode,
+        note: noteText.isEmpty ? null : noteText,
       );
-      await _load();
-      _message('${response['message'] ?? 'Interview rescheduled.'}');
+      await _load(quiet: true);
+      _message('${response['message'] ?? 'Interview invite sent.'}');
     } catch (exception) {
       if (mounted) _message(errorText(exception));
     }
@@ -679,16 +797,16 @@ class _JobManageScreenState extends State<JobManageScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'For: ${job.title}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                  style: TextStyle(color: context.mutedText, fontSize: 13),
                 ),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: wage,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Monthly salary * (₹ / month)',
-                  hintText: 'e.g. 23400',
+                decoration: InputDecoration(
+                  labelText: context.tr('Monthly salary * (₹ / month)'),
+                  hintText: context.tr('e.g. 23400'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -696,9 +814,9 @@ class _JobManageScreenState extends State<JobManageScreen> {
                 controller: offerMessage,
                 maxLines: 3,
                 maxLength: 1000,
-                decoration: const InputDecoration(
-                  labelText: 'Message (optional)',
-                  hintText: 'Reporting time or site instructions',
+                decoration: InputDecoration(
+                  labelText: context.tr('Message (optional)'),
+                  hintText: context.tr('Reporting time or site instructions'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -752,7 +870,7 @@ class _JobManageScreenState extends State<JobManageScreen> {
         startDate: _dateValue(startDate),
         message: message.isEmpty ? null : message,
       );
-      await _load();
+      await _load(quiet: true);
       _message('Hire offer sent.');
     } catch (exception) {
       _message(errorText(exception));
@@ -760,9 +878,34 @@ class _JobManageScreenState extends State<JobManageScreen> {
   }
 
   Future<void> _cancelInterview(Applicant applicant) async {
+    // One tap used to cancel at once (QA 4 Dec 2026).
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel this interview?'),
+        content: Text(
+          context.trArgs(
+            '{name} will be told the interview is cancelled. They stay shortlisted.',
+            {'name': applicant.worker.name},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep it'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Cancel interview'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
     try {
       await AppScope.of(context).api.cancelInterview(applicant.id);
-      await _load();
+      await _load(quiet: true);
       _message('Interview cancelled.');
     } catch (exception) {
       if (mounted) _message(errorText(exception));
@@ -879,16 +1022,18 @@ class _JobManageScreenState extends State<JobManageScreen> {
                   label: Text(
                     callAt == null
                         ? 'Choose call time (optional)'
-                        : '${MaterialLocalizations.of(context).formatMediumDate(callAt!)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(callAt!))}',
+                        : '${dayMonthYear(callAt!)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(callAt!))}',
                   ),
                 ),
               const SizedBox(height: 10),
               TextField(
                 controller: messageController,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Invite message (optional)',
-                  hintText: 'We found your profile suitable for this job.',
+                decoration: InputDecoration(
+                  labelText: context.tr('Invite message (optional)'),
+                  hintText: context.tr(
+                    'We found your profile suitable for this job.',
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -1032,8 +1177,11 @@ class _JobManageScreenState extends State<JobManageScreen> {
   }
 
   /// Held by the safety check, or turned down: karigars can't see the job.
+  // Closed too: inviting to a closed job is refused (QA 4 Dec 2026).
   bool get _hidden =>
-      job.status == 'Under review' || job.status == 'Not approved';
+      job.status == 'Under review' ||
+      job.status == 'Not approved' ||
+      job.status.toLowerCase() == 'closed';
 
   Future<void> _jobActions() async {
     if (job.moderationStatus == 'checking') {
@@ -1106,6 +1254,7 @@ class _JobManageScreenState extends State<JobManageScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final jobLive = job.status.toLowerCase() == 'active';
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Job'),
@@ -1117,367 +1266,411 @@ class _JobManageScreenState extends State<JobManageScreen> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _JobSummaryCard(job: job),
-          // The reason was shown once, in the post dialog, and then gone;
-          // Edit was hidden in the ⋮ menu.
-          if (_hidden) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.amberBg,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppColors.amber.withValues(alpha: .35),
+      // Pull to refresh did nothing (QA 4 Dec 2026).
+      body: RefreshIndicator(
+        onRefresh: () => _load(quiet: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            _JobSummaryCard(job: job),
+            // The reason was shown once, in the post dialog, and then gone;
+            // Edit was hidden in the ⋮ menu.
+            if (_hidden) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.amberBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.amber.withValues(alpha: .35),
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    job.status == 'Not approved'
-                        ? 'This job was not approved'
-                        : 'Our team is checking this job',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.amber,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    job.status == 'Not approved'
-                        ? 'Karigars can’t see it. Change what is below and publish it again.'
-                        : 'Karigars can’t see it yet. It usually goes live within a working day, or change what is below to publish it now.',
-                    style: const TextStyle(height: 1.35),
-                  ),
-                  for (final reason in job.moderationReasons)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '• $reason',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.status == 'Not approved'
+                          ? 'This job was not approved'
+                          : 'Our team is checking this job',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.amber,
                       ),
                     ),
-                  if ((job.moderationNote ?? '').trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text('Note: ${job.moderationNote!.trim()}'),
+                    const SizedBox(height: 4),
+                    Text(
+                      job.status == 'Not approved'
+                          ? 'Karigars can’t see it. Change what is below and publish it again.'
+                          : 'Karigars can’t see it yet. It usually goes live within a working day, or change what is below to publish it now.',
+                      style: const TextStyle(height: 1.35),
                     ),
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: job.id == 0 ? null : _editJob,
-                    icon: const Icon(LucideIcons.pencilLine, size: 17),
-                    label: const Text('Edit job'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          // A job still in review has had no views: four zero tiles said
-          // nothing. One that was live before keeps its numbers.
-          if (!_hidden || job.views + job.applied > 0) ...[
-            const SectionTitle('Performance'),
-            // How far applicants got, so a hired karigar also counts as
-            // shortlisted; the filters under Applicants show where each one is
-            // now. Same counting as Home and the website.
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                'Everyone who reached each step. A hired karigar also counts as shortlisted.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            _JobMetrics(
-              values: [
-                ('Views', job.views, LucideIcons.eye),
-                ('Applied', job.applied, LucideIcons.fileText),
-                ('Shortlisted', job.shortlisted, LucideIcons.bookmarkCheck),
-                ('Hired', job.hired, LucideIcons.circleCheck),
-              ],
-            ),
-          ],
-          const SectionTitle('Applicants'),
-          // Inviting from a job karigars can't see sent them to nothing.
-          if (job.id != 0 && !_hidden) ...[
-            FilledButton.icon(
-              onPressed: _aiShortlist,
-              icon: const Icon(LucideIcons.sparkles, size: 18),
-              label: const Text('AI shortlist from database'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => MatchedWorkersScreen(jobId: job.id),
-                ),
-              ),
-              icon: const Icon(LucideIcons.sparkles, size: 18),
-              label: const Text('View matched karigars'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-                backgroundColor: AppColors.brand50,
-                foregroundColor: AppColors.brandDark,
-                side: const BorderSide(color: AppColors.brand200),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children:
-                const [
-                  ('all', 'All'),
-                  ('pending', 'Pending'),
-                  ('shortlisted', 'Shortlisted'),
-                  ('interview', 'Interview'),
-                  ('hired', 'Hired'),
-                  ('rejected', 'Rejected'),
-                ].map((item) {
-                  final selected = stage == item.$1;
-                  return ChoiceChip(
-                    selected: selected,
-                    showCheckmark: false,
-                    label: Text(
-                      '${context.tr(item.$2)} (${counts[item.$1] ?? 0})',
-                    ),
-                    selectedColor: AppColors.primary,
-                    backgroundColor: Theme.of(context).colorScheme.surface,
-                    side: BorderSide(
-                      color: selected ? AppColors.primary : AppColors.line,
-                    ),
-                    labelStyle: TextStyle(
-                      color: selected ? Colors.white : AppColors.muted,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                    onSelected: (_) {
-                      if (selected) return;
-                      setState(() => stage = item.$1);
-                      _load();
-                    },
-                  );
-                }).toList(),
-          ),
-          const SizedBox(height: 12),
-          if (loading)
-            const Center(child: CircularProgressIndicator())
-          else if (error != null)
-            OutlinedButton(onPressed: _load, child: const Text('Retry'))
-          else if (applicants.isEmpty)
-            Text(
-              'No applicants yet',
-              style: TextStyle(color: colors.onSurfaceVariant),
-            )
-          else
-            ...applicants.map((applicant) {
-              final profile = applicant.worker;
-              final worker = Worker(
-                profile.name,
-                profile.skills.isEmpty ? 'Karigar' : profile.skills.first,
-                profile.experienceYears,
-                profile.rating.average,
-                profile.distanceKm ?? 0,
-                profile.expectedWage,
-                profile.skills,
-                status: applicant.stageLabel,
-                verified: profile.verified,
-              );
-              // One card per applicant. The details used to sit in a second
-              // box under it, so one applicant looked like two.
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      WorkerCard(
-                        flat: true,
-                        worker: worker,
-                        onTap: () {
-                          if (profile.id <= 0) {
-                            _message(
-                              'This applicant has not completed a profile yet.',
-                            );
-                            return;
-                          }
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => WorkerProfileScreen(
-                                worker: worker,
-                                profileId: profile.id,
-                                workerUserId: profile.userId,
-                                jobId: job.id,
-                                phone: profile.phone,
-                                contactUnlocked: true,
-                                canMessage: true,
-                                alwaysShowContact: true,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1, indent: 14, endIndent: 14),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (applicant.ai != null)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: BrandChip(
-                                  '${context.tr('AI match')} ${applicant.ai?['score'] ?? 0}% · '
-                                  '${context.tr('${applicant.ai?['recommendation_label'] ?? applicant.ai?['recommendation'] ?? ''}')}',
-                                ),
-                              ),
-                            const SizedBox(height: 8),
-
-                            if (applicant.screeningCall != null)
-                              ApplicantScreeningCallPanel(
-                                call: applicant.screeningCall,
-                                workerName: profile.name,
-                              ),
-
-                            if (applicant.interview != null &&
-                                applicant.interviewReminderCall != null)
-                              InterviewReminderCallPanel(
-                                call: applicant.interviewReminderCall,
-                                workerName: profile.name,
-                              ),
-
-                            if (applicant.resume != null)
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _downloadResume(applicant),
-                                  icon: const Icon(
-                                    LucideIcons.fileText,
-                                    size: 17,
-                                  ),
-                                  label: Text(
-                                    'Resume · ${applicant.resume?['name'] ?? 'PDF'}',
-                                  ),
-                                ),
-                              ),
-                            SizedBox(
-                              width: double.infinity,
-                              child: TextButton.icon(
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ScreeningCallsScreen(
-                                      applicantId: applicant.id,
-                                      workerName: profile.name,
-                                    ),
-                                  ),
-                                ).then((_) => _load()),
-                                icon: const Icon(
-                                  LucideIcons.phoneCall,
-                                  size: 17,
-                                ),
-                                label: const Text('AI screening calls'),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            ContactActions(
-                              phone: profile.phone,
-                              email: profile.email,
-                              expanded: true,
-                              onChat: () => _chat(applicant, worker),
-                            ),
-                            if (applicant.stage != 'hired' &&
-                                applicant.stage != 'rejected')
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () => _shortlist(applicant),
-                                      child: Text(
-                                        applicant.stage == 'interview' ||
-                                                applicant.stage == 'shortlisted'
-                                            ? 'Shortlisted ★'
-                                            : 'Shortlist',
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: FilledButton(
-                                      onPressed: () => _hire(applicant),
-                                      child: const Text('Hire'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  IconButton.outlined(
-                                    onPressed: () => _reject(applicant),
-                                    color: Colors.red,
-                                    icon: const Icon(LucideIcons.x, size: 18),
-                                  ),
-                                ],
-                              ),
-                            // Rejections from before 3 Dec don't say who
-                            // rejected: no panel rather than a guess.
-                            if (applicant.stage == 'rejected' &&
-                                applicant.rejection?['by'] != null)
-                              _RejectionPanel(rejection: applicant.rejection!),
-                            // A rejection (often the AI's) can be overruled.
-                            if (applicant.stage == 'rejected')
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _shortlistAgain(applicant),
-                                  icon: const Icon(LucideIcons.undo2, size: 17),
-                                  label: const Text('Shortlist again'),
-                                ),
-                              ),
-                            if (applicant.stage == 'interview' &&
-                                applicant.interview != null)
-                              _InterviewPanel(interview: applicant.interview!),
-                            if (applicant.stage == 'interview')
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () => _reschedule(applicant),
-                                      icon: const Icon(
-                                        LucideIcons.calendarClock,
-                                        size: 17,
-                                      ),
-                                      label: const Text('Reschedule'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextButton(
-                                      onPressed: () =>
-                                          _cancelInterview(applicant),
-                                      child: const Text('Cancel interview'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            if (applicant.stage == 'hired' &&
-                                applicant.offer != null)
-                              _OfferSentCard(offer: applicant.offer!),
-                          ],
+                    for (final reason in job.moderationReasons)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '• $reason',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
-                    ],
+                    if ((job.moderationNote ?? '').trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('Note: ${job.moderationNote!.trim()}'),
+                      ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: job.id == 0 ? null : _editJob,
+                      icon: const Icon(LucideIcons.pencilLine, size: 17),
+                      label: const Text('Edit job'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            // A job still in review has had no views: four zero tiles said
+            // nothing. One that was live before keeps its numbers.
+            if (!_hidden || job.views + job.applied > 0) ...[
+              const SectionTitle('Performance'),
+              // How far applicants got, so a hired karigar also counts as
+              // shortlisted; the filters under Applicants show where each one is
+              // now. Same counting as Home and the website.
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'Everyone who reached each step. A hired karigar also counts as shortlisted.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-              );
-            }),
-        ],
+              ),
+              _JobMetrics(
+                values: [
+                  ('Views', job.views, LucideIcons.eye),
+                  ('Applied', job.applied, LucideIcons.fileText),
+                  ('Shortlisted', job.shortlisted, LucideIcons.bookmarkCheck),
+                  ('Hired', job.hired, LucideIcons.circleCheck),
+                ],
+              ),
+            ],
+            const SectionTitle('Applicants'),
+            // Inviting from a job karigars can't see sent them to nothing.
+            if (job.id != 0 && !_hidden) ...[
+              FilledButton.icon(
+                onPressed: _aiShortlist,
+                icon: const Icon(LucideIcons.sparkles, size: 18),
+                label: const Text('AI shortlist from database'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MatchedWorkersScreen(jobId: job.id),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.sparkles, size: 18),
+                label: const Text('View matched karigars'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  backgroundColor: context.brandTint,
+                  foregroundColor: context.accentText(AppColors.brandDark),
+                  side: BorderSide(color: context.brandTintBorder),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children:
+                  const [
+                    ('all', 'All'),
+                    ('pending', 'Pending'),
+                    ('shortlisted', 'Shortlisted'),
+                    ('interview', 'Interview'),
+                    ('hired', 'Hired'),
+                    ('rejected', 'Rejected'),
+                  ].map((item) {
+                    final selected = stage == item.$1;
+                    return ChoiceChip(
+                      selected: selected,
+                      showCheckmark: false,
+                      label: Text(
+                        '${context.tr(item.$2)} (${counts[item.$1] ?? 0})',
+                      ),
+                      selectedColor: AppColors.primary,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                      side: BorderSide(
+                        color: selected ? AppColors.primary : AppColors.line,
+                      ),
+                      labelStyle: TextStyle(
+                        color: selected ? Colors.white : context.mutedText,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                      onSelected: (_) {
+                        if (selected) return;
+                        setState(() => stage = item.$1);
+                        _load();
+                      },
+                    );
+                  }).toList(),
+            ),
+            const SizedBox(height: 12),
+            if (loading)
+              const Center(child: CircularProgressIndicator())
+            else if (error != null)
+              OutlinedButton(onPressed: _load, child: const Text('Retry'))
+            else if (applicants.isEmpty)
+              Text(
+                'No applicants yet',
+                style: TextStyle(color: colors.onSurfaceVariant),
+              )
+            else
+              ...applicants.map((applicant) {
+                final profile = applicant.worker;
+                final worker = Worker(
+                  profile.name,
+                  profile.skills.isEmpty ? 'Karigar' : profile.skills.first,
+                  profile.experienceYears,
+                  profile.rating.average,
+                  profile.distanceKm ?? 0,
+                  profile.expectedWage,
+                  profile.skills,
+                  status: applicant.stageLabel,
+                  verified: profile.verified,
+                );
+                // One card per applicant. The details used to sit in a second
+                // box under it, so one applicant looked like two.
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        WorkerCard(
+                          flat: true,
+                          worker: worker,
+                          onTap: () {
+                            if (profile.id <= 0) {
+                              _message(
+                                'This applicant has not completed a profile yet.',
+                              );
+                              return;
+                            }
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => WorkerProfileScreen(
+                                  worker: worker,
+                                  profileId: profile.id,
+                                  workerUserId: profile.userId,
+                                  jobId: job.id,
+                                  phone: profile.phone,
+                                  contactUnlocked: true,
+                                  canMessage: true,
+                                  alwaysShowContact: true,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, indent: 14, endIndent: 14),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (applicant.ai != null)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: BrandChip(
+                                    '${context.tr('AI match')} ${applicant.ai?['score'] ?? 0}% · '
+                                    '${context.tr('${applicant.ai?['recommendation_label'] ?? applicant.ai?['recommendation'] ?? ''}')}',
+                                  ),
+                                ),
+                              const SizedBox(height: 8),
+
+                              if (applicant.screeningCall != null)
+                                ApplicantScreeningCallPanel(
+                                  call: applicant.screeningCall,
+                                  workerName: profile.name,
+                                ),
+
+                              if (applicant.interview != null &&
+                                  applicant.interviewReminderCall != null)
+                                InterviewReminderCallPanel(
+                                  call: applicant.interviewReminderCall,
+                                  workerName: profile.name,
+                                ),
+
+                              if (applicant.resume != null)
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _downloadResume(applicant),
+                                    icon: const Icon(
+                                      LucideIcons.fileText,
+                                      size: 17,
+                                    ),
+                                    label: Text(
+                                      'Resume · ${applicant.resume?['name'] ?? 'PDF'}',
+                                    ),
+                                  ),
+                                ),
+                              SizedBox(
+                                width: double.infinity,
+                                child: TextButton.icon(
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ScreeningCallsScreen(
+                                        applicantId: applicant.id,
+                                        workerName: profile.name,
+                                      ),
+                                    ),
+                                  ).then((_) => _load(quiet: true)),
+                                  icon: const Icon(
+                                    LucideIcons.phoneCall,
+                                    size: 17,
+                                  ),
+                                  label: const Text('AI screening calls'),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ContactActions(
+                                phone: profile.phone,
+                                email: profile.email,
+                                expanded: true,
+                                onChat: () => _chat(applicant, worker),
+                              ),
+                              // Withdrawn, or the job is closed: nothing to
+                              // act on (QA 4 Dec 2026).
+                              if (applicant.stage == 'withdrawn' ||
+                                  (!jobLive &&
+                                      applicant.stage != 'hired' &&
+                                      applicant.stage != 'rejected'))
+                                Text(
+                                  applicant.stage == 'withdrawn'
+                                      ? 'The karigar withdrew this application.'
+                                      : 'This job is closed.',
+                                  style: TextStyle(
+                                    color: context.mutedText,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              if (jobLive &&
+                                  applicant.stage != 'hired' &&
+                                  applicant.stage != 'rejected' &&
+                                  applicant.stage != 'withdrawn')
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton(
+                                        onPressed: () => _shortlist(applicant),
+                                        child: Text(
+                                          applicant.stage == 'interview' ||
+                                                  applicant.stage ==
+                                                      'shortlisted'
+                                              ? context.tr('Shortlisted ★')
+                                              : 'Shortlist',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: FilledButton(
+                                        onPressed: () => _hire(applicant),
+                                        child: const Text('Hire'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    IconButton.outlined(
+                                      onPressed: () => _reject(applicant),
+                                      color: Colors.red,
+                                      icon: const Icon(LucideIcons.x, size: 18),
+                                    ),
+                                  ],
+                                ),
+                              // Rejections from before 3 Dec don't say who
+                              // rejected: no panel rather than a guess.
+                              if (applicant.stage == 'rejected' &&
+                                  applicant.rejection?['by'] != null)
+                                _RejectionPanel(
+                                  rejection: applicant.rejection!,
+                                ),
+                              // Book one by hand; the AI call isn't the only
+                              // way any more (QA 4 Dec 2026).
+                              if (jobLive && applicant.stage == 'shortlisted')
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _reschedule(applicant),
+                                    icon: const Icon(
+                                      LucideIcons.calendarPlus,
+                                      size: 17,
+                                    ),
+                                    label: const Text('Schedule interview'),
+                                  ),
+                                ),
+                              // A rejection (often the AI's) can be overruled.
+                              if (jobLive && applicant.stage == 'rejected')
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _shortlistAgain(applicant),
+                                    icon: const Icon(
+                                      LucideIcons.undo2,
+                                      size: 17,
+                                    ),
+                                    label: const Text('Shortlist again'),
+                                  ),
+                                ),
+                              if (applicant.stage == 'interview' &&
+                                  applicant.interview != null)
+                                _InterviewPanel(
+                                  interview: applicant.interview!,
+                                ),
+                              if (jobLive && applicant.stage == 'interview')
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: () => _reschedule(applicant),
+                                        icon: const Icon(
+                                          LucideIcons.calendarClock,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Change'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: TextButton(
+                                        onPressed: () =>
+                                            _cancelInterview(applicant),
+                                        child: const Text('Cancel interview'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (applicant.stage == 'hired' &&
+                                  applicant.offer != null)
+                                _OfferSentCard(offer: applicant.offer!),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
       ),
     );
   }

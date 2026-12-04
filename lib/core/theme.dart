@@ -278,6 +278,11 @@ extension ThemeTints on BuildContext {
   Color get softSurface =>
       isDarkTheme ? const Color(0xFF2B251F) : const Color(0xFFF8F5F0);
 
+  /// [AppColors.muted] for secondary text, lighter in dark mode where the
+  /// fixed grey could hardly be read (QA 4 Dec 2026).
+  Color get mutedText =>
+      isDarkTheme ? const Color(0xFFB8ADA3) : AppColors.muted;
+
   /// [AppColors.card], or the dark card colour in dark mode.
   Color get cardSurface =>
       isDarkTheme ? Theme.of(this).colorScheme.surface : AppColors.card;

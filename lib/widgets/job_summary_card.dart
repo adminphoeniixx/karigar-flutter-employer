@@ -168,7 +168,7 @@ class JobSummaryCard extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           _Pill(
-                            icon: LucideIcons.indianRupee,
+                            icon: LucideIcons.wallet,
                             label: context.trWage(job.wage),
                             color: AppColors.primary,
                             strong: true,
@@ -176,13 +176,17 @@ class JobSummaryCard extends StatelessWidget {
                           _Pill(
                             icon: LucideIcons.usersRound,
                             label: context.trOpenings(job.openings),
-                            color: AppColors.muted,
+                            color: context.mutedText,
                           ),
                           if (job.views > 0)
                             _Pill(
                               icon: LucideIcons.eye,
-                              label: '${job.views} views',
-                              color: AppColors.muted,
+                              label: job.views == 1
+                                  ? context.tr('1 view')
+                                  : context.trArgs('{count} views', {
+                                      'count': '${job.views}',
+                                    }),
+                              color: context.mutedText,
                             ),
                         ],
                       ),

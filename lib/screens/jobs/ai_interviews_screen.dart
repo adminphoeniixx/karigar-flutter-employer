@@ -255,10 +255,10 @@ class _InterviewsHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        const Text(
+        Text(
           'INTERVIEW STATUS',
           style: TextStyle(
-            color: AppColors.muted,
+            color: context.mutedText,
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: .8,
@@ -318,7 +318,7 @@ class _InterviewTab extends StatelessWidget {
         label,
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: selected ? Colors.white : AppColors.muted,
+          color: selected ? Colors.white : context.mutedText,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
@@ -391,9 +391,9 @@ class _InterviewCard extends StatelessWidget {
                         '${job['title'] ?? 'Job'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.muted,
+                          color: context.mutedText,
                         ),
                       ),
                     ],
@@ -537,12 +537,12 @@ class _InterviewDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Icon(icon, size: 15, color: AppColors.muted),
+      Icon(icon, size: 15, color: context.mutedText),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           text,
-          style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+          style: TextStyle(fontSize: 12.5, color: context.mutedText),
         ),
       ),
     ],
@@ -577,10 +577,10 @@ class _EmptyInterviews extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'AI interview calls will appear here as candidates move forward.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted, height: 1.35),
+          style: TextStyle(color: context.mutedText, height: 1.35),
         ),
       ],
     ),

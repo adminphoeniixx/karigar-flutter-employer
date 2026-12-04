@@ -323,7 +323,7 @@ class _ContactActionTile extends StatelessWidget {
                         fontSize: 10.5,
                         color: dark
                             ? Theme.of(context).colorScheme.onSurfaceVariant
-                            : AppColors.muted,
+                            : context.mutedText,
                       ),
                     ),
                   ],

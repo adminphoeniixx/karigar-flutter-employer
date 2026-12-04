@@ -189,12 +189,12 @@ class WorkerCard extends StatelessWidget {
                             Text(
                               [
                                 worker.trade,
-                                '${worker.experience} yrs exp',
+                                '${yrs(worker.experience)} exp',
                                 if (worker.rating > 0) '★ ${worker.rating}',
                               ].join(' · '),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.muted,
+                                color: context.mutedText,
                               ),
                             ),
                             if (worker.distance > 0 || worker.wage > 0) ...[
@@ -202,29 +202,29 @@ class WorkerCard extends StatelessWidget {
                               Row(
                                 children: [
                                   if (worker.distance > 0) ...[
-                                    const Icon(
+                                    Icon(
                                       LucideIcons.mapPin,
                                       size: 13,
-                                      color: AppColors.muted,
+                                      color: context.mutedText,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       '${formatKm(worker.distance)} away',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.muted,
+                                        color: context.mutedText,
                                       ),
                                     ),
                                   ],
                                   if (worker.distance > 0 && worker.wage > 0)
-                                    const Padding(
+                                    Padding(
                                       padding: EdgeInsets.symmetric(
                                         horizontal: 8,
                                       ),
                                       child: Text(
                                         '·',
                                         style: TextStyle(
-                                          color: AppColors.muted,
+                                          color: context.mutedText,
                                         ),
                                       ),
                                     ),
@@ -233,9 +233,9 @@ class WorkerCard extends StatelessWidget {
                                       child: Text(
                                         monthlyWage(worker.wage),
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: AppColors.muted,
+                                          color: context.mutedText,
                                         ),
                                       ),
                                     ),
@@ -257,18 +257,18 @@ class WorkerCard extends StatelessWidget {
                   ],
                   if (worker.skills.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    const Row(
+                    Row(
                       children: [
                         Icon(
                           LucideIcons.sparkles,
                           size: 13,
-                          color: AppColors.muted,
+                          color: context.mutedText,
                         ),
                         SizedBox(width: 5),
                         Text(
                           'Skills',
                           style: TextStyle(
-                            color: AppColors.muted,
+                            color: context.mutedText,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -429,3 +429,25 @@ String yrs(int years) => years == 1 ? '1 yr' : '$years yrs';
 
 /// "1 year" / "3 years": the profile said "1 years".
 String yearsText(int years) => years == 1 ? '1 year' : '$years years';
+
+/// "2 Jan 2027" (or "2 Jan" without the year): one date style for the whole
+/// app. Plans showed "Sat, Jan 2", "Jan 2, 2027" and "02 Jan 2027" side by
+/// side (QA 4 Dec 2026).
+String dayMonthYear(DateTime date, {bool year = true}) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final local = date.toLocal();
+  return '${local.day} ${months[local.month - 1]}${year ? ' ${local.year}' : ''}';
+}

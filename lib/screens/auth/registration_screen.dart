@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:employer_kariger_app/core/gstin.dart';
 import 'dart:ui' as ui;
 import 'package:employer_kariger_app/core/analytics/meta_analytics.dart';
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import '../../widgets/localized_text.dart';
@@ -944,7 +945,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           Center(
             child: Text(
               '${step + 1}/5',
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
           ),
           const SizedBox(width: 16),
@@ -1018,8 +1019,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   _ =>
                     'A shop, workshop, factory or company. Verify with your business PAN or GST.',
                 },
-                style: const TextStyle(
-                  color: AppColors.muted,
+                style: TextStyle(
+                  color: context.mutedText,
                   fontSize: 12.5,
                   height: 1.35,
                 ),
@@ -1276,9 +1277,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ),
             if (availableTrades.isEmpty) ...[
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'No suggested skills are available for this work type. Add the skills you need below.',
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
+                style: TextStyle(fontSize: 12, color: context.mutedText),
               ),
             ],
             const SizedBox(height: 10),
@@ -1293,8 +1294,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       content: TextField(
                         controller: controller,
                         maxLength: 100,
-                        decoration: const InputDecoration(
-                          hintText: 'e.g. Water tank cleaning',
+                        decoration: InputDecoration(
+                          hintText: context.tr('e.g. Water tank cleaning'),
                         ),
                       ),
                       actions: [
@@ -1351,9 +1352,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 label: const Text('Add proofs now'),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Our team checks your proofs.',
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
+                style: TextStyle(fontSize: 12, color: context.mutedText),
               ),
             ],
           );
@@ -1362,7 +1363,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           title: 'Verify your business',
           subtitle:
               'Add GST / PAN to get a Verified Employer badge — verified employers get 3x more applications and rank higher. You can skip and do this later.',
-          subtitleWidget: const Text.rich(
+          subtitleWidget: Text.rich(
             TextSpan(
               children: [
                 TextSpan(text: 'Add GST / PAN to get a '),
@@ -1376,7 +1377,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 ),
               ],
             ),
-            style: TextStyle(color: AppColors.muted, fontSize: 14, height: 1.5),
+            style: TextStyle(
+              color: context.mutedText,
+              fontSize: 14,
+              height: 1.5,
+            ),
           ),
           children: [
             const _FieldLabel('GST number'),
@@ -1415,9 +1420,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               },
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'A GST number or the business PAN is enough.',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
+              style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
             const SizedBox(height: 16),
             // It looked like an upload area but did nothing: it now saves the
@@ -1436,7 +1441,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     color: context.cardSurface,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
@@ -1456,7 +1461,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         'JPG / PNG / PDF · max 5MB',
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: AppColors.muted,
+                          color: context.mutedText,
                         ),
                       ),
                     ],
@@ -1465,14 +1470,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Row(
+            Row(
               children: [
                 Icon(LucideIcons.shield, color: AppColors.green, size: 16),
                 SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     'Documents are encrypted and used only for verification.',
-                    style: TextStyle(fontSize: 10.5, color: AppColors.muted),
+                    style: TextStyle(fontSize: 10.5, color: context.mutedText),
                   ),
                 ),
               ],
@@ -1511,8 +1516,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       subtitleWidget ??
           Text(
             subtitle,
-            style: const TextStyle(
-              color: AppColors.muted,
+            style: TextStyle(
+              color: context.mutedText,
               fontSize: 14,
               height: 1.5,
             ),
@@ -1835,9 +1840,9 @@ class _OptionalPill extends StatelessWidget {
       color: AppColors.line2,
       borderRadius: BorderRadius.circular(20),
     ),
-    child: const Text(
+    child: Text(
       'Optional',
-      style: TextStyle(fontSize: 11, color: AppColors.muted),
+      style: TextStyle(fontSize: 11, color: context.mutedText),
     ),
   );
 }
@@ -1872,7 +1877,7 @@ class _VerificationOption extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                style: TextStyle(fontSize: 12, color: context.mutedText),
               ),
             ],
           ),

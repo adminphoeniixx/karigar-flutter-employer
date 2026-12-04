@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -99,7 +100,7 @@ class _ContactEmailFieldState extends State<ContactEmailField> {
               if (problem != null) setState(() => problem = null);
             },
             decoration: InputDecoration(
-              hintText: 'e.g. hr@yourcompany.in',
+              hintText: context.tr('e.g. hr@yourcompany.in'),
               counterText: '',
               errorText: verified ? null : shown,
               errorMaxLines: 3,
@@ -211,7 +212,7 @@ class _EmailCodeDialogState extends State<_EmailCodeDialog> {
           style: const TextStyle(fontSize: 22, letterSpacing: 6),
           onSubmitted: (_) => _verify(),
           decoration: InputDecoration(
-            hintText: '······',
+            hintText: context.tr('······'),
             errorText: problem,
             errorMaxLines: 3,
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 import '../../widgets/localized_text.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -280,19 +281,19 @@ class _ShortlistedWorkerCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         '${worker.trade} · ${yrs(worker.experience)} experience',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.muted,
+                          color: context.mutedText,
                         ),
                       ),
                       if (worker.distance > 0) ...[
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               LucideIcons.mapPin,
                               size: 13,
-                              color: AppColors.muted,
+                              color: context.mutedText,
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -300,9 +301,9 @@ class _ShortlistedWorkerCard extends StatelessWidget {
                                 '${formatKm(worker.distance)} away',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
-                                  color: AppColors.muted,
+                                  color: context.mutedText,
                                 ),
                               ),
                             ),
@@ -328,7 +329,7 @@ class _ShortlistedWorkerCard extends StatelessWidget {
                   ),
                 if (worker.wage > 0)
                   _MiniTag(
-                    icon: LucideIcons.indianRupee,
+                    icon: LucideIcons.wallet,
                     label: monthlyWage(worker.wage),
                     color: AppColors.green,
                   ),
@@ -336,14 +337,18 @@ class _ShortlistedWorkerCard extends StatelessWidget {
             ),
             if (worker.skills.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Row(
+              Row(
                 children: [
-                  Icon(LucideIcons.sparkles, size: 13, color: AppColors.muted),
+                  Icon(
+                    LucideIcons.sparkles,
+                    size: 13,
+                    color: context.mutedText,
+                  ),
                   SizedBox(width: 5),
                   Text(
                     'Skills',
                     style: TextStyle(
-                      color: AppColors.muted,
+                      color: context.mutedText,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -364,8 +369,8 @@ class _ShortlistedWorkerCard extends StatelessWidget {
             if (applicant.ai != null) ...[
               const SizedBox(height: 12),
               BrandChip(
-                'AI match ${applicant.ai?['score'] ?? 0}% · '
-                '${applicant.ai?['recommendation_label'] ?? applicant.ai?['recommendation'] ?? ''}',
+                '${context.tr('AI match')} ${applicant.ai?['score'] ?? 0}% · '
+                '${context.tr('${applicant.ai?['recommendation_label'] ?? applicant.ai?['recommendation'] ?? ''}')}',
               ),
             ],
             if (applicant.screeningCall != null) ...[
@@ -462,10 +467,10 @@ class _EmptyShortlist extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Shortlist promising candidates from any job to find them here later.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted, height: 1.35),
+          style: TextStyle(color: context.mutedText, height: 1.35),
         ),
       ],
     ),

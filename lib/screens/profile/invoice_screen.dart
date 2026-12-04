@@ -129,7 +129,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 ),
                 Text(
                   '${invoice['date'] ?? ''}',
-                  style: const TextStyle(color: AppColors.muted),
+                  style: TextStyle(color: context.mutedText),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -215,7 +215,7 @@ class _Party extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(title, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+      Text(title, style: TextStyle(color: context.mutedText, fontSize: 12)),
       Text(
         '${values['name'] ?? ''}',
         style: const TextStyle(fontWeight: FontWeight.w700),

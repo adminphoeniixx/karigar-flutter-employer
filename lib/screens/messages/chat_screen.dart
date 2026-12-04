@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../core/api/api_exception.dart';
 
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../../widgets/localized_text.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -399,8 +400,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                   required isFocused,
                                   maxLength,
                                 }) => null,
-                            decoration: const InputDecoration(
-                              hintText: 'Type a message...',
+                            decoration: InputDecoration(
+                              hintText: context.tr('Type a message...'),
                               isDense: true,
                             ),
                           ),

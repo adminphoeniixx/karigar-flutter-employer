@@ -338,8 +338,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         controller: openingsController,
                         keyboardType: TextInputType.number,
                         textAlign: TextAlign.center,
-                        decoration: const InputDecoration(
-                          hintText: '1',
+                        decoration: InputDecoration(
+                          hintText: context.tr('1'),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -472,7 +472,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   : areaController.text.trim().isEmpty
                   ? 'Pin set. Tap the map to move it.'
                   : 'Pin set at ${areaController.text.trim()}. Tap the map to move it.',
-              style: const TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.mutedText),
             ),
           ],
         ),
@@ -510,9 +510,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
                 // Filled in, the two boxes lost their hints and read as two
                 // unrelated numbers.
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10),
-                  child: Text('to', style: TextStyle(color: AppColors.muted)),
+                  child: Text('to', style: TextStyle(color: context.mutedText)),
                 ),
                 Expanded(
                   child: _Input(
@@ -565,11 +565,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
                           onChanged: (_) => _clearError('incentiveMin'),
                         ),
                       ),
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.fromLTRB(10, 16, 10, 0),
                         child: Text(
                           'to',
-                          style: TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.mutedText),
                         ),
                       ),
                       Expanded(
@@ -623,14 +623,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   Text(
                     'Note for karigars',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   SizedBox(width: 7),
-                  Text('(optional)', style: TextStyle(color: AppColors.muted)),
+                  Text(
+                    '(optional)',
+                    style: TextStyle(color: context.mutedText),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -647,7 +650,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   valueListenable: otherRequirementsController,
                   builder: (_, value, _) => Text(
                     '${value.text.length}/500',
-                    style: const TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: context.mutedText),
                   ),
                 ),
               ),
@@ -871,18 +874,18 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 semanticFormatterCallback: (v) => '${v.round()} km',
                 onChanged: (v) => setState(() => reachKm = v.round()),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       '1 km',
-                      style: TextStyle(color: AppColors.muted, fontSize: 12),
+                      style: TextStyle(color: context.mutedText, fontSize: 12),
                     ),
                     Text(
                       '50 km',
-                      style: TextStyle(color: AppColors.muted, fontSize: 12),
+                      style: TextStyle(color: context.mutedText, fontSize: 12),
                     ),
                   ],
                 ),
@@ -899,11 +902,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 errorText: _fieldErrors['reachCity'],
               ),
               if (_reachCitySearching)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text(
                     'Searching…',
-                    style: TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: context.mutedText),
                   ),
                 )
               else if (_reachCityMatches.isNotEmpty)
@@ -925,7 +928,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         title: Text('${match['city']}'),
                         trailing: Text(
                           '${match['state']}',
-                          style: const TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.mutedText),
                         ),
                         onTap: () => _pickReachCity(match),
                       );
@@ -1004,7 +1007,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 _HeadingIcon(LucideIcons.graduationCap),
                 SizedBox(width: 10),
@@ -1014,7 +1017,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ),
-                Text('(optional)', style: TextStyle(color: AppColors.muted)),
+                Text('(optional)', style: TextStyle(color: context.mutedText)),
               ],
             ),
             const SizedBox(height: 4),
@@ -1030,7 +1033,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               selected: selectedQualifications,
             ),
             const Divider(height: 30),
-            const Row(
+            Row(
               children: [
                 _HeadingIcon(LucideIcons.badgeCheck),
                 SizedBox(width: 10),
@@ -1040,7 +1043,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ),
-                Text('(optional)', style: TextStyle(color: AppColors.muted)),
+                Text('(optional)', style: TextStyle(color: context.mutedText)),
               ],
             ),
             const SizedBox(height: 12),
@@ -1059,7 +1062,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 _HeadingIcon(LucideIcons.listFilter),
                 SizedBox(width: 10),
@@ -1068,13 +1071,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 SizedBox(width: 8),
-                Text('(optional)', style: TextStyle(color: AppColors.muted)),
+                Text('(optional)', style: TextStyle(color: context.mutedText)),
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Add these only if they really matter — each one leaves some karigars out.',
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.mutedText),
             ),
             const SizedBox(height: 14),
             Wrap(
@@ -1138,7 +1141,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Remove language filter',
+                    tooltip: context.tr('Remove language filter'),
                     onPressed: _toggleLanguageFilter,
                     icon: const Icon(LucideIcons.x, size: 20),
                   ),
@@ -1492,10 +1495,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     const SizedBox(height: 4),
                     Text(
                       detail,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        height: 1.35,
-                      ),
+                      style: TextStyle(color: context.mutedText, height: 1.35),
                     ),
                   ],
                 ],
@@ -1848,6 +1848,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final min = experienceController.text.trim();
     final max = experienceMaxController.text.trim();
     if (max.isEmpty) return '${min.isEmpty ? 1 : min}+ years';
+    if ((min.isEmpty ? '0' : min) == max) {
+      return yearsText(int.tryParse(max) ?? 0);
+    }
     return '${min.isEmpty ? 0 : min}–$max years';
   }
 
@@ -1880,6 +1883,18 @@ class _PostJobScreenState extends State<PostJobScreen> {
     }
   }
 
+  /// The pay as the preview shows it. A "To" below "From" is left out until
+  /// the step check flags it: the preview read "₹20,000 – ₹10,000" while
+  /// typing (QA 4 Dec 2026).
+  String _payPreview() {
+    final min = num.tryParse(wageMinController.text.trim());
+    final max = num.tryParse(wageMaxController.text.trim());
+    final from = _rupees(wageMinController.text);
+    return max == null || min == null || max <= min
+        ? '$from a month'
+        : '$from – ${_rupees(wageMaxController.text)} a month';
+  }
+
   String _bonusText() {
     final min = incentiveMinController.text.trim();
     final max = incentiveMaxController.text.trim();
@@ -1895,8 +1910,14 @@ class _PostJobScreenState extends State<PostJobScreen> {
   String _ageText() {
     final min = ageMinController.text.trim();
     final max = ageMaxController.text.trim();
-    if (min.isNotEmpty && max.isNotEmpty) return '$min–$max years';
-    return min.isNotEmpty ? '$min+ years' : 'Up to $max years';
+    if (min.isNotEmpty && max.isNotEmpty) {
+      return min == max ? yearsText(int.tryParse(max) ?? 0) : '$min–$max years';
+    }
+    return min.isNotEmpty
+        ? '$min+ years'
+        : max == '1'
+        ? 'Up to 1 year'
+        : 'Up to $max years';
   }
 
   void _editStep(int step) => setState(() => _step = step);
@@ -1908,7 +1929,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       children: [
         SizedBox(
           width: 116,
-          child: Text(label, style: const TextStyle(color: AppColors.muted)),
+          child: Text(label, style: TextStyle(color: context.mutedText)),
         ),
         Expanded(
           child: Text(
@@ -2004,10 +2025,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     const SizedBox(height: 4),
                     Text(
                       detail,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        height: 1.35,
-                      ),
+                      style: TextStyle(color: context.mutedText, height: 1.35),
                     ),
                   ],
                 ),
@@ -2045,7 +2063,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             _matches.isEmpty
                 ? 'Once posted, matching Karigars will see this job in their feed and get an alert.'
                 : 'These karigars get your job in their feed and alerts once it is live.',
-            style: const TextStyle(color: AppColors.muted, height: 1.35),
+            style: TextStyle(color: context.mutedText, height: 1.35),
           ),
         ],
       ],
@@ -2057,7 +2075,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final years = karigar['experience_years'];
     final skills = (karigar['skills'] as List? ?? const []).take(2).join(', ');
     final detail = [
-      if (years is num) years == 0 ? 'Fresher' : '$years yrs exp',
+      if (years is num) years == 0 ? 'Fresher' : '${yrs(years.toInt())} exp',
       if (skills.isNotEmpty) skills,
     ].join(' · ');
     final place = [
@@ -2104,14 +2122,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   ),
                 ),
                 if (detail.isNotEmpty)
-                  Text(detail, style: const TextStyle(color: AppColors.muted)),
+                  Text(detail, style: TextStyle(color: context.mutedText)),
                 if (place.isNotEmpty)
                   Text(
                     place,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: context.mutedText, fontSize: 12),
                   ),
               ],
             ),
@@ -2163,11 +2178,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
   Widget _stepFourContent() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Padding(
+      Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: Text(
           'This is how karigars will see your job. Tap Edit to change a part.',
-          style: TextStyle(color: AppColors.muted, height: 1.35),
+          style: TextStyle(color: context.mutedText, height: 1.35),
         ),
       ),
       _wizardCard(
@@ -2187,7 +2202,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 true)
               Text(
                 AppScope.of(context).profile.profile!.companyName,
-                style: const TextStyle(color: AppColors.muted),
+                style: TextStyle(color: context.mutedText),
               ),
             Text(
               [
@@ -2195,21 +2210,19 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ?city,
                 ?state,
               ].join(', '),
-              style: const TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.mutedText),
             ),
             const SizedBox(height: 12),
             BrandChip(category ?? 'Other'),
             const SizedBox(height: 14),
             Text(
-              wageMinController.text.isEmpty
-                  ? 'Pay not shown'
-                  : '${_rupees(wageMinController.text)}${wageMaxController.text.isEmpty ? '' : ' – ${_rupees(wageMaxController.text)}'} a month',
+              wageMinController.text.isEmpty ? 'Pay not shown' : _payPreview(),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 7),
             Text(
               '${openingsController.text.isEmpty ? 1 : openingsController.text} opening${openingsController.text == '1' ? '' : 's'} · $shift shift',
-              style: const TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.mutedText),
             ),
           ],
         ),
@@ -2300,9 +2313,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
           _previewRow('Map pin', selectedLocation == null ? 'Not set' : 'Set'),
           _previewRow(
             'Pay',
-            wageMinController.text.isEmpty
-                ? 'Not shown'
-                : '${_rupees(wageMinController.text)}${wageMaxController.text.isEmpty ? '' : ' – ${_rupees(wageMaxController.text)}'} a month',
+            wageMinController.text.isEmpty ? 'Not shown' : _payPreview(),
           ),
           _previewRow('Bonus', givesIncentive ? _bonusText() : 'No'),
           if (otherRequirementsController.text.trim().isNotEmpty)
@@ -4381,6 +4392,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
         details: _aiDetails(),
       );
       if (!mounted) return;
+      // The drafts are in: stop the "Writing…" spinner before the choice
+      // sheet opens, not after (it kept spinning behind the sheet).
+      setState(() => suggesting = false);
       if (suggestions.isEmpty) {
         _message('No description suggestion is available right now.');
         return;
@@ -4596,9 +4610,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
         errors['wage'] = 'Pay: “To” is less than “From”.';
       }
       // A slip like 1500020000 used to reach the preview and fail only at
-      // Post. No karigar job pays over ₹10 lakh a month.
-      if ((wageMin ?? 0) > 1000000 || (wageMax ?? 0) > 1000000) {
-        errors['wage'] = 'Monthly pay looks too high. Check the amount.';
+      // Post. No karigar job pays over ₹5 lakh a month (the server's cap
+      // too; ₹20,00,091 went through on 4 Dec 2026).
+      if ((wageMin ?? 0) > 500000 || (wageMax ?? 0) > 500000) {
+        errors['wage'] = 'Monthly pay can be at most ₹5,00,000.';
       }
       if (givesIncentive) {
         final low = num.tryParse(incentiveMinController.text.trim()) ?? 0;
@@ -5124,7 +5139,7 @@ class _JobTitlePickerState extends State<_JobTitlePicker> {
           maxLength: 255,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
-            hintText: 'Type job title',
+            hintText: context.tr('Type job title'),
             counterText: '',
             prefixIcon: Icon(LucideIcons.search, size: 18),
             enabledBorder: OutlineInputBorder(
@@ -5393,7 +5408,7 @@ class _AiHelpCard extends StatelessWidget {
                     child: Text.rich(
                       TextSpan(
                         text: 'AI call credits: ',
-                        style: const TextStyle(color: AppColors.muted),
+                        style: TextStyle(color: context.mutedText),
                         children: [
                           TextSpan(
                             text: '$creditsBalance',
@@ -5415,9 +5430,9 @@ class _AiHelpCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Your AI preferences are applied when you save or publish this job.',
-            style: TextStyle(color: AppColors.muted, fontSize: 11.5),
+            style: TextStyle(color: context.mutedText, fontSize: 11.5),
           ),
         ],
       ),
@@ -5456,22 +5471,19 @@ class _AiSwitch extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: onChanged == null ? AppColors.muted : null,
+                    color: onChanged == null ? context.mutedText : null,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   description,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                  style: TextStyle(color: context.mutedText, fontSize: 12),
                 ),
                 if (note != null) ...[
                   const SizedBox(height: 5),
                   Text(
                     note!,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: context.mutedText, fontSize: 12),
                   ),
                 ],
               ],
@@ -5631,8 +5643,8 @@ class _AmountEcho extends StatelessWidget {
         padding: const EdgeInsets.only(top: 6),
         child: Text(
           '$text$suffix',
-          style: const TextStyle(
-            color: AppColors.muted,
+          style: TextStyle(
+            color: context.mutedText,
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
           ),

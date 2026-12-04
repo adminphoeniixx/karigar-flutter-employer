@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../core/api/api_exception.dart';
 
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -142,7 +143,9 @@ class _AiCreditsScreenState extends State<AiCreditsScreen> {
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(hintText: 'accounts@company.com'),
+          decoration: InputDecoration(
+            hintText: context.tr('accounts@company.com'),
+          ),
         ),
         actions: [
           TextButton(
@@ -308,7 +311,7 @@ class _AiCreditsScreenState extends State<AiCreditsScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                         '• $rule',
-                        style: const TextStyle(color: AppColors.muted),
+                        style: TextStyle(color: context.mutedText),
                       ),
                     ),
                   ),
@@ -343,7 +346,7 @@ class _CreditHistoryTab extends StatelessWidget {
         label,
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: selected ? Colors.white : AppColors.muted,
+          color: selected ? Colors.white : context.mutedText,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
@@ -361,7 +364,12 @@ class _CreditTotals extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final entries = [
       ('Added', '+${totals['added'] ?? 0}', LucideIcons.plus),
-      ('Spent', '${totals['spent'] ?? 0}', LucideIcons.minus),
+      // Spent credits carry a minus, as in the ledger below.
+      (
+        'Spent',
+        ((totals['spent'] as num?) ?? 0) > 0 ? '−${totals['spent']}' : '0',
+        LucideIcons.minus,
+      ),
       ('Calls', '${totals['calls'] ?? 0}', LucideIcons.phoneCall),
     ];
     return Column(
@@ -416,8 +424,8 @@ class _CreditTotals extends StatelessWidget {
             padding: const EdgeInsets.only(top: 10),
             child: Text(
               '${money(totals['recharged_amount'])} paid for recharges',
-              style: const TextStyle(
-                color: AppColors.muted,
+              style: TextStyle(
+                color: context.mutedText,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -630,10 +638,7 @@ class _PackCard extends StatelessWidget {
                     // The credits above already include the bonus; "+ 14 bonus"
                     // read as 14 more than that.
                     '${bonus > 0 ? 'incl. $bonus bonus · ' : ''}about ${pack['minutes'] ?? 0} min',
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: context.mutedText, fontSize: 12),
                   ),
                 ),
               ],
@@ -641,7 +646,7 @@ class _PackCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               '${money(pack['price'])} + ${money(pack['gst_amount'])} GST = ${money(pack['price_with_gst'])}',
-              style: const TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.mutedText),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -754,10 +759,7 @@ class _LedgerRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       '${row['description']}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: context.mutedText),
                     ),
                   ],
                   if (paid is num || invoiceNumber.isNotEmpty) ...[
@@ -768,9 +770,9 @@ class _LedgerRow extends StatelessWidget {
                         if (paid is num)
                           Text(
                             'Paid ${money(paid)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.muted,
+                              color: context.mutedText,
                             ),
                           ),
                         if (invoiceNumber.isNotEmpty)
@@ -802,10 +804,7 @@ class _LedgerRow extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     '${row['created_label'] ?? ''}   Balance ${row['balance_after'] ?? ''}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.muted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: context.mutedText),
                   ),
                 ],
               ),
@@ -1010,7 +1009,7 @@ class _AiCreditHistoryState extends State<AiCreditHistory> {
                 Expanded(
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: context.mutedText),
                   ),
                 ),
                 TextButton(onPressed: _refresh, child: const Text('Retry')),
@@ -1022,7 +1021,7 @@ class _AiCreditHistoryState extends State<AiCreditHistory> {
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Text(
               _creditHistoryEmptyText(_filter),
-              style: const TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.mutedText),
             ),
           )
         else ...[

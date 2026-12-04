@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as material;
 import '../../widgets/localized_text.dart';
@@ -506,7 +507,9 @@ class _KycScreenState extends State<KycScreen> {
                 const _KycLabel('Hiring as'),
                 DropdownButtonFormField<String>(
                   initialValue: type,
-                  decoration: const InputDecoration(hintText: 'Choose one'),
+                  decoration: InputDecoration(
+                    hintText: context.tr('Choose one'),
+                  ),
                   items: types
                       .map(
                         (e) => DropdownMenuItem(
@@ -528,8 +531,8 @@ class _KycScreenState extends State<KycScreen> {
                   controller: legalName,
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => _saveDraft(),
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Sunita Sharma',
+                  decoration: InputDecoration(
+                    hintText: context.tr('e.g. Sunita Sharma'),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -541,8 +544,8 @@ class _KycScreenState extends State<KycScreen> {
                   minLines: 2,
                   maxLines: 3,
                   onChanged: (_) => _saveDraft(),
-                  decoration: const InputDecoration(
-                    hintText: 'House, street, area, city',
+                  decoration: InputDecoration(
+                    hintText: context.tr('House, street, area, city'),
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -553,11 +556,11 @@ class _KycScreenState extends State<KycScreen> {
                 // Business and contractor accounts start with no type, and
                 // the list below stayed empty with only Submit under it.
                 if (type == null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
                       'Choose your business type above to see the documents you need.',
-                      style: TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.mutedText),
                     ),
                   ),
                 ...forms.entries.map((e) {
@@ -803,7 +806,7 @@ class _DocumentCard extends StatelessWidget {
                   style: TextStyle(
                     color: check!['verified'] == true
                         ? AppColors.green
-                        : AppColors.muted,
+                        : context.mutedText,
                     fontSize: 12,
                   ),
                 ),
@@ -814,7 +817,7 @@ class _DocumentCard extends StatelessWidget {
               DropdownButtonFormField<String>(
                 // Set only by this dropdown, so a starting value is enough.
                 initialValue: form.proofType,
-                decoration: const InputDecoration(hintText: 'Choose one'),
+                decoration: InputDecoration(hintText: context.tr('Choose one')),
                 items: (config['proof_types'] as List? ?? const [])
                     .whereType<Map>()
                     .where((item) => !excludeProofs.contains('${item['key']}'))
@@ -899,8 +902,8 @@ class _DocumentCard extends StatelessWidget {
                           ),
                           Text(
                             _size(form.file!),
-                            style: const TextStyle(
-                              color: AppColors.muted,
+                            style: TextStyle(
+                              color: context.mutedText,
                               fontSize: 12,
                             ),
                           ),
@@ -909,7 +912,7 @@ class _DocumentCard extends StatelessWidget {
                     ),
                     TextButton(onPressed: pick, child: const Text('Replace')),
                     IconButton(
-                      tooltip: 'Remove',
+                      tooltip: context.tr('Remove'),
                       onPressed: onRemove,
                       icon: const Icon(LucideIcons.x, size: 18),
                     ),

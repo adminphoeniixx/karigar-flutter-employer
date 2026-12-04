@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:employer_kariger_app/core/app_scope.dart';
 import 'package:employer_kariger_app/core/app_strings.dart';
+import 'package:employer_kariger_app/widgets/common.dart' show yrs;
 import 'package:employer_kariger_app/core/data.dart';
 import 'package:employer_kariger_app/core/theme.dart';
 import 'package:employer_kariger_app/models/api_models.dart';
@@ -197,16 +198,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               TextField(
                 controller: wage,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Monthly salary * (₹ / month)',
+                decoration: InputDecoration(
+                  labelText: context.tr('Monthly salary * (₹ / month)'),
                 ),
               ),
               TextField(
                 controller: message,
                 maxLines: 3,
                 maxLength: 1000,
-                decoration: const InputDecoration(
-                  labelText: 'Message (optional)',
+                decoration: InputDecoration(
+                  labelText: context.tr('Message (optional)'),
                 ),
               ),
               OutlinedButton.icon(
@@ -703,7 +704,7 @@ class _PostJobBanner extends StatelessWidget {
   // stack into three rows on phones with a large display size.
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+    padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
@@ -734,7 +735,7 @@ class _PostJobBanner extends StatelessWidget {
               SizedBox(height: 2),
               Text(
                 'Post a job — reach karigars near you instantly',
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: Color(0xFFFBECE5), fontSize: 11.5),
               ),
@@ -983,36 +984,46 @@ class _PlanCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (plan.jobPosts != null || plan.unlocks != null) ...[
+            // Posts, unlocks and AI credits side by side in one row: the
+            // three stacked boxes pushed Recent applicants down to 62% of the
+            // screen (QA 4 Dec 2026, compact-home rule).
+            if (plan.jobPosts != null ||
+                plan.unlocks != null ||
+                aiCredits != null) ...[
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (plan.jobPosts != null)
-                    Expanded(
-                      child: _Allowance(
-                        icon: LucideIcons.briefcase,
-                        label: 'Job posts',
-                        allowance: plan.jobPosts!,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (plan.jobPosts != null)
+                      Expanded(
+                        child: _Allowance(
+                          label: 'Job posts',
+                          allowance: plan.jobPosts!,
+                        ),
                       ),
-                    ),
-                  if (plan.jobPosts != null && plan.unlocks != null)
-                    const SizedBox(width: 8),
-                  if (plan.unlocks != null)
-                    Expanded(
-                      child: _Allowance(
-                        icon: LucideIcons.lockOpen,
-                        label: 'Contact unlocks',
-                        allowance: plan.unlocks!,
+                    if (plan.unlocks != null) ...[
+                      if (plan.jobPosts != null) const SizedBox(width: 6),
+                      Expanded(
+                        child: _Allowance(
+                          label: 'Unlocks',
+                          allowance: plan.unlocks!,
+                        ),
                       ),
-                    ),
-                ],
+                    ],
+                    if (aiCredits != null) ...[
+                      if (plan.jobPosts != null || plan.unlocks != null)
+                        const SizedBox(width: 6),
+                      Expanded(
+                        child: _CreditsCell(
+                          credits: aiCredits!,
+                          onBuy: onBuyCredits,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ],
-            if (aiCredits != null) ...[
-              const SizedBox(height: 8),
-              Divider(height: 1, color: colors.outlineVariant),
-              const SizedBox(height: 8),
-              _AiCreditsLine(credits: aiCredits!, onBuy: onBuyCredits),
             ],
           ],
         ),
@@ -1021,14 +1032,9 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-/// "2 left · 1 of 3 used" with a bar, for one allowance of the plan.
+/// "1 left" over "2/3 used" with a bar, for one allowance of the plan.
 class _Allowance extends StatelessWidget {
-  const _Allowance({
-    required this.icon,
-    required this.label,
-    required this.allowance,
-  });
-  final IconData icon;
+  const _Allowance({required this.label, required this.allowance});
   final String label;
   final PlanAllowance allowance;
 
@@ -1039,71 +1045,132 @@ class _Allowance extends StatelessWidget {
     final share = allowance.limit <= 0
         ? 0.0
         : (allowance.used / allowance.limit).clamp(0.0, 1.0);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 13, color: colors.onSurfaceVariant),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  context.tr(label),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: colors.onSurfaceVariant,
-                  ),
+    return _MiniCell(
+      label: label,
+      value: context.trArgs('{count} left', {
+        'count': '${allowance.remaining}',
+      }),
+      valueColor: none ? AppColors.rose : null,
+      footer: [
+        Text(
+          context.trArgs('{used}/{limit} used', {
+            'used': '${allowance.used}',
+            'limit': '${allowance.limit}',
+          }),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10.5, color: colors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: share,
+            minHeight: 3,
+            backgroundColor: colors.outlineVariant.withValues(alpha: .5),
+            color: none ? AppColors.rose : AppColors.primary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The AI credit balance as the plan card's third cell; tapping buys more.
+class _CreditsCell extends StatelessWidget {
+  const _CreditsCell({required this.credits, required this.onBuy});
+  final AiCreditBalance credits;
+  final VoidCallback onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    final low = credits.low || credits.available <= 0;
+    return _MiniCell(
+      label: 'AI credits',
+      value: '${credits.available}',
+      valueColor: low ? AppColors.rose : null,
+      onTap: onBuy,
+      footer: [
+        Row(
+          children: [
+            Icon(
+              LucideIcons.plus,
+              size: 12,
+              color: context.accentText(AppColors.primary),
+            ),
+            const SizedBox(width: 2),
+            Flexible(
+              child: Text(
+                context.tr('Buy credits'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: context.accentText(AppColors.primary),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                context.trArgs('{count} left', {
-                  'count': '${allowance.remaining}',
-                }),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One small bordered cell of the plan card: label, big value, footer.
+class _MiniCell extends StatelessWidget {
+  const _MiniCell({
+    required this.label,
+    required this.value,
+    required this.footer,
+    this.valueColor,
+    this.onTap,
+  });
+  final String label, value;
+  final Color? valueColor;
+  final List<Widget> footer;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.outlineVariant),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              context.tr(label),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: none ? AppColors.rose : null,
+                  color: valueColor,
                 ),
               ),
-              const Spacer(),
-              Text(
-                context.trArgs('{used}/{limit} used', {
-                  'used': '${allowance.used}',
-                  'limit': '${allowance.limit}',
-                }),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: share,
-              minHeight: 4,
-              backgroundColor: colors.outlineVariant.withValues(alpha: .5),
-              color: none ? AppColors.rose : AppColors.primary,
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            ...footer,
+          ],
+        ),
       ),
     );
   }
@@ -1320,7 +1387,7 @@ class _VerifyCard extends StatelessWidget {
                   'We are checking your proofs, usually within a working day.',
                 'rejected' => 'Something in your proofs needs changing.',
                 _ => 'Verified employers get 3x more applicants',
-              }, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+              }, style: TextStyle(fontSize: 11, color: context.mutedText)),
             ],
           ),
         ),
@@ -1355,8 +1422,8 @@ class _ListHeading extends StatelessWidget {
       Expanded(
         child: Text(
           title.toUpperCase(),
-          style: const TextStyle(
-            color: AppColors.muted,
+          style: TextStyle(
+            color: context.mutedText,
             fontSize: 13,
             fontWeight: FontWeight.w700,
             letterSpacing: .3,
@@ -1412,7 +1479,14 @@ class _ApplicantCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final normalizedStatus = stage.toLowerCase();
-    final canManage = !{'hired', 'rejected'}.contains(normalizedStatus);
+    // A karigar who withdrew can't be shortlisted or hired (QA 4 Dec 2026:
+    // the Home card still offered both).
+    final canManage = !{
+      'hired',
+      'accepted',
+      'rejected',
+      'withdrawn',
+    }.contains(normalizedStatus);
     final place = [
       if (distanceLabel?.trim().isNotEmpty == true) distanceLabel!.trim(),
       if (locationLabel?.trim().isNotEmpty == true) locationLabel!.trim(),
@@ -1421,6 +1495,8 @@ class _ApplicantCard extends StatelessWidget {
         ? AppColors.indigo
         : normalizedStatus == 'accepted' || normalizedStatus == 'hired'
         ? AppColors.green
+        : normalizedStatus == 'withdrawn'
+        ? context.mutedText
         : normalizedStatus == 'rejected'
         ? AppColors.rose
         : AppColors.amber;
@@ -1428,6 +1504,8 @@ class _ApplicantCard extends StatelessWidget {
         ? AppColors.indigoBg
         : normalizedStatus == 'accepted' || normalizedStatus == 'hired'
         ? AppColors.greenBg
+        : normalizedStatus == 'withdrawn'
+        ? context.softSurface
         : normalizedStatus == 'rejected'
         ? AppColors.roseBg
         : AppColors.amberBg;
@@ -1530,7 +1608,7 @@ class _ApplicantCard extends StatelessWidget {
                                   [
                                     worker.trade,
                                     if (worker.experience > 0)
-                                      '${worker.experience} yrs',
+                                      yrs(worker.experience),
                                     if (worker.rating > 0)
                                       '★ ${worker.rating.toStringAsFixed(1)}',
                                   ].join(' · '),
@@ -1702,7 +1780,7 @@ class _ApplicantCard extends StatelessWidget {
                               height: 40,
                               child: IconButton(
                                 onPressed: onReject,
-                                tooltip: 'Reject',
+                                tooltip: context.tr('Reject'),
                                 style: IconButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   backgroundColor: context.accentBackground(
@@ -1747,10 +1825,12 @@ class _AiMatchBadge extends StatelessWidget {
         ? AppColors.green
         : score >= 50
         ? AppColors.amber
-        : AppColors.muted;
+        : context.mutedText;
     final accent = context.accentText(color);
     return Semantics(
-      label: label.isEmpty ? '$score% match' : '$score% match, $label',
+      label: label.isEmpty
+          ? context.trArgs('{score}% match', {'score': '$score'})
+          : '${context.trArgs('{score}% match', {'score': '$score'})}, ${context.tr(label)}',
       excludeSemantics: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: 28),
@@ -1766,7 +1846,7 @@ class _AiMatchBadge extends StatelessWidget {
             Icon(LucideIcons.sparkles, size: 13, color: accent),
             const SizedBox(width: 4),
             Text(
-              '$score% match',
+              context.trArgs('{score}% match', {'score': '$score'}),
               style: TextStyle(
                 color: accent,
                 fontSize: 12,

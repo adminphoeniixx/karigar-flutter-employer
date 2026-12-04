@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -97,7 +98,7 @@ class RotationalShiftEditor extends StatelessWidget {
             if (times.length > 1)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Remove this shift',
+                tooltip: context.tr('Remove this shift'),
                 onPressed: () => onRemove(i),
                 icon: const Icon(LucideIcons.x, size: 18),
               ),
