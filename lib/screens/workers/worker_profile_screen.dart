@@ -1,3 +1,4 @@
+import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 import '../../widgets/localized_text.dart';
@@ -401,7 +402,9 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                               ],
                               if (displayWage > 0) ...[
                                 const SizedBox(width: 8),
-                                BrandChip(monthlyWage(displayWage)),
+                                BrandChip(
+                                  payText(displayWage, details?.wageType),
+                                ),
                               ],
                             ],
                           ),
@@ -614,7 +617,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                       icon: LucideIcons.indianRupee,
                                       label: 'Expected wage',
                                       value: displayWage > 0
-                                          ? monthlyWage(displayWage)
+                                          ? payText(
+                                              displayWage,
+                                              details?.wageType,
+                                            )
                                           : 'Not disclosed',
                                     ),
                                   ),
@@ -676,15 +682,26 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                     child: _InfoTile(
                                       icon: LucideIcons.walletCards,
                                       label: 'Wage type',
-                                      value:
-                                          details?.wageType.isNotEmpty == true
-                                          ? details!.wageType == 'monthly'
-                                                ? 'Monthly'
-                                                : details.wageType
+                                      value: switch (details?.wageType) {
+                                        'daily' => 'Daily wage (Dihadi)',
+                                        'piece' => 'Per-piece rate',
+                                        'monthly' => 'Monthly salary',
+                                        _ => 'Not provided',
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _InfoTile(
+                                      icon: LucideIcons.cake,
+                                      label: 'Age',
+                                      value: details?.age != null
+                                          ? context.trArgs('{count} years', {
+                                              'count': '${details!.age}',
+                                            })
                                           : 'Not provided',
                                     ),
                                   ),
-                                  const Spacer(),
                                 ],
                               ),
                             ],
@@ -753,12 +770,113 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                           ),
                         ),
                       ),
+                      if (details != null && _hasMore(details)) ...[
+                        const SectionTitle('More details'),
+                        _MoreDetails(profile: details),
+                      ],
                       const SizedBox(height: 24),
                     ],
                   ),
                 ),
               ],
             ),
+    );
+  }
+
+  bool _hasMore(WorkerProfile profile) =>
+      profile.englishLevel != null ||
+      (profile.skillCertificate?.isNotEmpty ?? false) ||
+      profile.resources.isNotEmpty ||
+      profile.shiftPreferences.isNotEmpty;
+}
+
+/// English, skill certificate, documents & resources, shifts: what the
+/// karigar told us for the Karigar Database filters (QA 7 Dec 2026).
+class _MoreDetails extends StatelessWidget {
+  const _MoreDetails({required this.profile});
+  final WorkerProfile profile;
+
+  static const english = {
+    'none': 'No English',
+    'basic': 'Basic reading & billing',
+    'conversational': 'Conversational',
+    'fluent': 'Fluent',
+  };
+  static const resources = {
+    'aadhaar': 'Aadhaar card',
+    'pan': 'PAN card',
+    'bank_account': 'Bank account',
+    'driving_licence': 'Driving licence',
+    'smartphone': 'Smartphone',
+    'bike': 'Bike',
+    'bicycle': 'Cycle',
+    'laptop': 'Laptop',
+    'own_tools': 'Own tools',
+  };
+  static const shifts = {
+    'day': 'Day shift',
+    'night': 'Night shift',
+    'part_time': 'Part-time',
+    'overtime': 'Overtime ready',
+    'rotational': 'Rotational',
+    'flexible': 'Flexible',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, Widget child) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: context.mutedText)),
+          const SizedBox(height: 6),
+          child,
+        ],
+      ),
+    );
+    Widget chips(List<String> keys, Map<String, String> labels) => Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final key in keys)
+          BrandChip(
+            context.tr(labels[key] ?? key),
+            neutral: true,
+            compact: true,
+          ),
+      ],
+    );
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (profile.englishLevel != null)
+              row(
+                'English comfort',
+                Text(
+                  english[profile.englishLevel] ?? profile.englishLevel!,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (profile.skillCertificate?.isNotEmpty ?? false)
+              row(
+                'Skill certificate',
+                Text(
+                  profile.skillCertificate!,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (profile.resources.isNotEmpty)
+              row('Documents & resources', chips(profile.resources, resources)),
+            if (profile.shiftPreferences.isNotEmpty)
+              row('Shift preference', chips(profile.shiftPreferences, shifts)),
+          ],
+        ),
+      ),
     );
   }
 }

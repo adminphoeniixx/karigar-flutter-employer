@@ -57,26 +57,29 @@ int workerLists(List<Uri> requests) =>
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('screens share one reference request; a failed one is asked again', () async {
-    var calls = 0;
-    var fail = true;
-    final api = service((request) async {
-      calls++;
-      if (fail) return jsonResponse({'message': 'Server busy'}, 500);
-      return jsonResponse({
-        'job_categories': ['Weaving'],
+  test(
+    'screens share one reference request; a failed one is asked again',
+    () async {
+      var calls = 0;
+      var fail = true;
+      final api = service((request) async {
+        calls++;
+        if (fail) return jsonResponse({'message': 'Server busy'}, 500);
+        return jsonResponse({
+          'job_categories': ['Weaving'],
+        });
       });
-    });
 
-    await expectLater(api.reference(), throwsA(anything));
-    fail = false;
-    final first = await api.reference();
-    final second = await api.reference();
+      await expectLater(api.reference(), throwsA(anything));
+      fail = false;
+      final first = await api.reference();
+      final second = await api.reference();
 
-    expect(first['job_categories'], ['Weaving']);
-    expect(identical(first, second), isTrue);
-    expect(calls, 2);
-  });
+      expect(first['job_categories'], ['Weaving']);
+      expect(identical(first, second), isTrue);
+      expect(calls, 2);
+    },
+  );
 
   testWidgets('the Karigars tab loads nothing until it is shown', (
     tester,
@@ -93,7 +96,7 @@ void main() {
             show = setState;
             return IndexedStack(
               index: shown,
-              children: const [SizedBox(), WorkersScreen()],
+              children: const [SizedBox(), WorkersScreen(initialTab: 0)],
             );
           },
         ),
@@ -108,6 +111,24 @@ void main() {
 
     expect(workerLists(server.requests), 1);
     expect(find.text('Find karigar'), findsOneWidget);
+  });
+
+  testWidgets('the Karigars tab opens on Applicants, listed first', (
+    tester,
+  ) async {
+    final server = fakeServer();
+    await tester.pumpWidget(
+      harness(service(server.handler), const WorkersScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    // QA 7 Dec 2026: Applicants → Find → Database → Rejected, Applicants open.
+    expect(workerLists(server.requests), 0);
+    final applicants = tester.getTopLeft(
+      find.textContaining('Applicants').first,
+    );
+    final findTab = tester.getTopLeft(find.text('Find'));
+    expect(applicants.dx, lessThan(findTab.dx));
   });
 
   testWidgets('opened on Applicants, the Find list waits for the Find tab', (
@@ -133,7 +154,7 @@ void main() {
   ) async {
     final server = fakeServer();
     await tester.pumpWidget(
-      harness(service(server.handler), const WorkersScreen()),
+      harness(service(server.handler), const WorkersScreen(initialTab: 0)),
     );
     await tester.pumpAndSettle();
     expect(find.text('Find karigar'), findsOneWidget);

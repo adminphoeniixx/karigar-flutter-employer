@@ -1525,11 +1525,20 @@ class _PostJobScreenState extends State<PostJobScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            const _Label('Shift'),
-            _singleChips(
-              ['Day', 'Night', 'Rotational', 'Flexible'],
-              shift,
-              _changeShift,
+            const _Label('Shifts'),
+            // Several may be picked; the hours below follow the main one
+            // (QA 7 Dec 2026).
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in _shiftLabels.entries)
+                  _Choice(
+                    text: entry.value,
+                    selected: shifts.contains(entry.key),
+                    onTap: () => _toggleShift(entry.key),
+                  ),
+              ],
             ),
             if (shift == 'Day' || shift == 'Night') ...[
               const SizedBox(height: 14),
@@ -1862,7 +1871,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     switch (shift) {
       case 'Rotational':
         return [
-          'Rotational shift',
+          _shiftSummary,
           for (var i = 0; i < rotationalTimings.length; i++)
             if (rotationalTimings[i].start.isNotEmpty ||
                 rotationalTimings[i].end.isNotEmpty)
@@ -1871,15 +1880,16 @@ class _PostJobScreenState extends State<PostJobScreen> {
       case 'Flexible':
         final hours = workHoursController.text.trim();
         return [
-          'Flexible shift',
+          _shiftSummary,
           if (hours.isNotEmpty) '$hours hrs a $workHoursPeriod',
           if (addCoreHours && coreStartTime != null && coreEndTime != null)
             'Core time ${coreStartTime!.format(context)} – ${coreEndTime!.format(context)}',
         ].join('\n');
       default:
-        return shiftStartController.text.isEmpty
-            ? '$shift shift'
-            : '$shift shift\n${_timeText(shiftStartController.text)} – ${_timeText(shiftEndController.text)}';
+        return shiftStartController.text.isEmpty ||
+                (shift != 'Day' && shift != 'Night')
+            ? _shiftSummary
+            : '$_shiftSummary\n${_timeText(shiftStartController.text)} – ${_timeText(shiftEndController.text)}';
     }
   }
 
@@ -2221,7 +2231,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             ),
             const SizedBox(height: 7),
             Text(
-              '${openingsController.text.isEmpty ? 1 : openingsController.text} opening${openingsController.text == '1' ? '' : 's'} · $shift shift',
+              '${openingsController.text.isEmpty ? 1 : openingsController.text} opening${openingsController.text == '1' ? '' : 's'} · $_shiftSummary',
               style: TextStyle(color: context.mutedText),
             ),
           ],
@@ -2722,6 +2732,60 @@ class _PostJobScreenState extends State<PostJobScreen> {
   final customQualificationController = TextEditingController();
   final customCertificationController = TextEditingController();
   String shift = 'Day';
+
+  /// Every shift the job offers (QA 7 Dec 2026), as the server's codes.
+  /// `shift` above is the one the hours belong to, picked from these by
+  /// [_shiftPriority].
+  final Set<String> shifts = {'day'};
+  static const _shiftLabels = {
+    'day': 'Day shift',
+    'night': 'Night shift',
+    'part_time': 'Part-time',
+    'overtime': 'Overtime ready',
+    'rotational': 'Rotational',
+    'flexible': 'Flexible',
+  };
+  static const _shiftPriority = [
+    'rotational',
+    'day',
+    'night',
+    'flexible',
+    'part_time',
+    'overtime',
+  ];
+  static const _shiftNames = {
+    'day': 'Day',
+    'night': 'Night',
+    'rotational': 'Rotational',
+    'flexible': 'Flexible',
+    'part_time': 'Part-time',
+    'overtime': 'Overtime',
+  };
+
+  /// The server code of [shift].
+  String get _shiftCode => _shiftNames.entries
+      .firstWhere(
+        (entry) => entry.value == shift,
+        orElse: () => const MapEntry('day', 'Day'),
+      )
+      .key;
+
+  /// Turn one shift on or off; at least one stays picked.
+  void _toggleShift(String code) {
+    if (shifts.contains(code) && shifts.length == 1) return;
+    setState(() {
+      shifts.contains(code) ? shifts.remove(code) : shifts.add(code);
+    });
+    final primary = _shiftPriority.firstWhere(shifts.contains);
+    final name = _shiftNames[primary]!;
+    if (name != shift) _changeShift(name);
+  }
+
+  /// "Day shift · Overtime ready".
+  String get _shiftSummary => [
+    for (final code in _shiftLabels.keys)
+      if (shifts.contains(code)) context.tr(_shiftLabels[code]!),
+  ].join(' · ');
   String? gender;
   List<Map<String, String>> genderOptions = const [
     {'value': 'male', 'label': 'Male'},
@@ -2915,8 +2979,15 @@ class _PostJobScreenState extends State<PostJobScreen> {
     selectedSkills.addAll(job.skills);
     selectedPerks.addAll(job.perks);
     wageType = 'monthly';
-    if (job.shift.isNotEmpty) {
-      shift = '${job.shift[0].toUpperCase()}${job.shift.substring(1)}';
+    final saved = job.shifts.isNotEmpty
+        ? job.shifts
+        : (job.shift.isNotEmpty ? [job.shift] : const <String>[]);
+    final known = saved.where(_shiftLabels.containsKey).toList();
+    if (known.isNotEmpty) {
+      shifts
+        ..clear()
+        ..addAll(known);
+      shift = _shiftNames[_shiftPriority.firstWhere(shifts.contains)]!;
     }
     contact =
         {
@@ -3369,19 +3440,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
       // Bundled options keep this form usable while reference data is offline.
     } finally {
       if (mounted) setState(() => referenceLoading = false);
-      // A new job starts with the account's own number for karigars to call;
-      // the box was empty and Post failed with "Enter a valid 10-digit
-      // mobile number" on step 4.
-      if (mounted &&
-          widget.job == null &&
-          contactPhoneController.text.trim().isEmpty) {
-        final own = '${AppScope.of(context).auth.user?['phone'] ?? ''}'
-            .replaceAll(RegExp(r'\D'), '');
-        final ten = own.length > 10 ? own.substring(own.length - 10) : own;
-        if (RegExp(r'^[6-9]\d{9}$').hasMatch(ten)) {
-          contactPhoneController.text = ten;
-        }
-      }
+      // A new job's contact starts empty, the phone too: the employer fills
+      // every contact detail on each post (QA 7 Dec 2026).
       // What the form looked like before the employer touched it, once the
       // app has filled in what it fills in by itself.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3392,31 +3452,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
   String? _baseline;
 
-  /// A new job starts with the plan's live days and the contact on the last
-  /// job (same person, email already verified): it was typed, and the email
-  /// verified again, on every post.
+  /// A new job starts with the plan's live days. The contact box stays
+  /// empty: the employer fills it in on every post (QA 7 Dec 2026), so
+  /// `contact_defaults` is no longer read.
   void _applyNewJobDefaults(Json options) {
     final until = DateTime.tryParse('${options['default_expires_at'] ?? ''}');
     if (until != null) expiresAt = until;
-    final contact = options['contact_defaults'];
-    if (contact is! Map) return;
-    void fill(TextEditingController controller, Object? value) {
-      final text = '${value ?? ''}'.trim();
-      if (controller.text.trim().isEmpty && text.isNotEmpty) {
-        controller.text = text;
-      }
-    }
-
-    fill(contactNameController, contact['name']);
-    fill(contactDesignationController, contact['designation']);
-    fill(contactCompanyController, contact['company']);
-    fill(contactAddressController, contact['address']);
-    if (contactEmailController.text.trim().isEmpty) {
-      fill(contactEmailController, contact['email']);
-      if (contact['email_verified'] == true) {
-        _verifiedEmail = contactEmailController.text.trim().toLowerCase();
-      }
-    }
   }
 
   /// Every value the employer can change, to tell whether leaving would
@@ -3473,6 +3514,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     givesIncentive,
     hiringUrgency,
     shift,
+    shifts.join(','),
     workHoursPeriod,
     addCoreHours,
     coreStartTime,
@@ -3853,7 +3895,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final phoneValid = RegExp(r'^[6-9]\d{9}$').hasMatch(phone);
     final email = contactEmailController.text.trim().toLowerCase();
     final workHours = num.tryParse(workHoursController.text);
-    final shiftValue = shift.toLowerCase();
+    final shiftValue = _shiftCode;
     final contactMode = {
       'Both': 'both',
       'Call me directly': 'call',
@@ -4023,6 +4065,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
           _ => null,
         },
       'shift': shiftValue,
+      'shifts': [
+        for (final code in _shiftLabels.keys)
+          if (shifts.contains(code)) code,
+      ],
       if ((shiftValue == 'day' || shiftValue == 'night') &&
           shiftStartController.text.trim().isNotEmpty)
         'shift_start': shiftStartController.text.trim(),

@@ -87,6 +87,18 @@ String indianDigits(int value) {
   return '${negative ? '-' : ''}${groups.join(',')},$tail';
 }
 
+/// A karigar's expected pay in its mode (QA 7 Dec 2026): "₹650/day",
+/// "₹12/piece", "₹18,000/month".
+String payText(num? amount, String? type) {
+  if (amount == null || amount <= 0) return '—';
+  final unit = switch (type) {
+    'daily' => 'day',
+    'piece' => 'piece',
+    _ => 'month',
+  };
+  return '₹${indianDigits(amount.round())}/$unit';
+}
+
 String monthlyWage(num? amount) {
   if (amount == null || amount <= 0) return '—';
   return '₹${indianDigits(amount.round())}/month';

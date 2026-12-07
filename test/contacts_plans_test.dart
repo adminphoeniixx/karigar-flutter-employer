@@ -351,7 +351,7 @@ void main() {
         },
       });
     });
-    await tester.pumpWidget(harness(api, const WorkersScreen()));
+    await tester.pumpWidget(harness(api, const WorkersScreen(initialTab: 0)));
     await tester.pumpAndSettle();
     expect(find.text('Directory worker 1'), findsOneWidget);
     expect(requests.last.queryParameters['page'], '2');
@@ -392,7 +392,7 @@ void main() {
         },
       });
     });
-    await tester.pumpWidget(harness(api, const WorkersScreen()));
+    await tester.pumpWidget(harness(api, const WorkersScreen(initialTab: 0)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unlock contact'));
     await tester.pumpAndSettle();

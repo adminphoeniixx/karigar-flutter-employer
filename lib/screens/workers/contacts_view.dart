@@ -296,6 +296,8 @@ class _ContactsViewState extends State<ContactsView> {
           _ContactsHeader(
             applicants: widget.source == 'applicants',
             count: total ?? rows.length,
+            usage: usage,
+            reset: reset,
           ),
           const SizedBox(height: 14),
           TextField(
@@ -320,53 +322,6 @@ class _ContactsViewState extends State<ContactsView> {
               ),
             ),
           ),
-          // Database unlocks only matter on the Database list: applicants'
-          // numbers are always shown, so "subscribe to unlock" misled there.
-          if (usage.isNotEmpty && widget.source == 'database')
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (usage['plan'] == null) ...[
-                        const Text(
-                          'Subscribe to a plan to unlock karigar contacts',
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const PlansScreen(),
-                            ),
-                          ),
-                          child: const Text('See plans'),
-                        ),
-                      ] else ...[
-                        Text(
-                          '${usage['plan']} · ${asInt(usage['limit']) == 0 ? 'Unlimited' : usage['limit']} database unlocks per month',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          // Applicants are never unlocked, so the split
-                          // "(3 database, 0 applicants)" was noise.
-                          '${usage['used'] ?? 0} used this cycle',
-                        ),
-                        Text(
-                          '${usage['remaining'] ?? 'Unlimited'} unlocks left',
-                        ),
-                        if (reset != null)
-                          Text('Renews ${dayMonthYear(reset)}'),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
           if (error != null)
             Padding(
               padding: const EdgeInsets.all(16),
@@ -382,10 +337,14 @@ class _ContactsViewState extends State<ContactsView> {
               ),
             ),
           if (!loading && error == null && rows.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
+            Padding(
+              padding: const EdgeInsets.all(32),
               child: Text(
-                'No contacts found. Try changing your filters or unlock a karigar contact.',
+                widget.source != 'applicants'
+                    ? 'No contacts found. Try changing your filters or unlock a karigar contact.'
+                    : filters.isEmpty && search.text.trim().isEmpty
+                    ? 'No applications yet. Karigars who apply to your jobs will appear here.'
+                    : 'No applications match your search or filters.',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -572,68 +531,108 @@ class _ContactsViewState extends State<ContactsView> {
 }
 
 class _ContactsHeader extends StatelessWidget {
-  const _ContactsHeader({required this.applicants, required this.count});
+  const _ContactsHeader({
+    required this.applicants,
+    required this.count,
+    required this.usage,
+    required this.reset,
+  });
   final bool applicants;
   final int count;
+  final Json usage;
+  final DateTime? reset;
 
+  /// One slim card (QA 7 Dec 2026). The Database tab folds the plan's unlocks
+  /// into it: "Saved (1)" over "619 unlocks left · Renews 17 Dec 2026"; the
+  /// separate plan card with "620 database unlocks per month" is gone.
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: context.brandTint,
-      border: Border.all(color: context.brandTintBorder),
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: AppColors.brand100,
-            borderRadius: BorderRadius.circular(13),
+  Widget build(BuildContext context) {
+    final noPlan =
+        !applicants &&
+        usage.isNotEmpty &&
+        usage['plan'] == null &&
+        usage['database_plan'] == null;
+    final remaining = usage['remaining'];
+    final String subtitle;
+    if (applicants) {
+      subtitle = context.tr('Review every candidate in one place.');
+    } else if (usage.isEmpty) {
+      subtitle = context.tr('Your unlocked karigar contacts.');
+    } else if (noPlan) {
+      subtitle = context.tr('Subscribe to a plan to unlock karigar contacts');
+    } else {
+      subtitle = [
+        remaining == null
+            ? context.tr('Unlimited unlocks')
+            : context.trArgs(
+                asInt(remaining) == 1
+                    ? '{count} unlock left'
+                    : '{count} unlocks left',
+                {'count': '${asInt(remaining)}'},
+              ),
+        if (reset != null)
+          context.trArgs('Renews {date}', {'date': dayMonthYear(reset!)}),
+      ].join(' · ');
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: context.brandTint,
+        border: Border.all(color: context.brandTintBorder),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.brand100,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              applicants ? LucideIcons.usersRound : LucideIcons.contact,
+              color: AppColors.brandDark,
+              size: 17,
+            ),
           ),
-          child: Icon(
-            applicants ? LucideIcons.usersRound : LucideIcons.contact,
-            color: AppColors.brandDark,
-            size: 20,
-          ),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                applicants ? 'APPLICATIONS' : 'SAVED CONTACTS',
-                style: TextStyle(
-                  color: context.mutedText,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .8,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  applicants
+                      ? context.trArgs(
+                          count == 1
+                              ? '{count} application'
+                              : '{count} applications',
+                          {'count': '$count'},
+                        )
+                      : context.trArgs('Saved ({count})', {'count': '$count'}),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                applicants
-                    ? '$count ${count == 1 ? 'application' : 'applications'}'
-                    : '$count ${count == 1 ? 'contact' : 'contacts'}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 11.5, color: context.mutedText),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                applicants
-                    ? 'Review every candidate in one place.'
-                    : 'Your unlocked karigar contacts.',
-                style: TextStyle(fontSize: 11.5, color: context.mutedText),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+          if (noPlan)
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PlansScreen()),
+              ),
+              child: const Text('See plans'),
+            ),
+        ],
+      ),
+    );
+  }
 }

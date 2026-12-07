@@ -8,15 +8,25 @@ import '../core/data.dart';
 import '../core/theme.dart';
 
 class BrandChip extends StatelessWidget {
-  const BrandChip(this.text, {super.key, this.neutral = false});
+  const BrandChip(
+    this.text, {
+    super.key,
+    this.neutral = false,
+    this.compact = false,
+  });
   final String text;
   final bool neutral;
+
+  /// A tighter box, same text size, so more tags fit on a card (QA 7 Dec 2026).
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 7, vertical: 2)
+          : const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
         color: neutral
             ? colors.surfaceContainerHighest
@@ -28,7 +38,7 @@ class BrandChip extends StatelessWidget {
               ? colors.outlineVariant
               : colors.primary.withValues(alpha: .35),
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(compact ? 8 : 20),
       ),
       child: Text(
         text,

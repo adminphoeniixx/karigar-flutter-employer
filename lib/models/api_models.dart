@@ -1,7 +1,9 @@
 typedef Json = Map<String, dynamic>;
 
-int asInt(dynamic value) =>
-    value is num ? value.toInt() : int.tryParse('$value') ?? 0;
+// "800.00" (a decimal column sent as a string) is 800, not 0.
+int asInt(dynamic value) => value is num
+    ? value.toInt()
+    : int.tryParse('$value') ?? double.tryParse('$value')?.toInt() ?? 0;
 double asDouble(dynamic value) =>
     value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
 List<String> asStrings(dynamic value) =>
@@ -209,6 +211,8 @@ class EmployerJob {
     this.experienceMax,
     this.experienceLabel,
     this.shift = '',
+    this.shifts = const [],
+    this.shiftLabels = const [],
     this.shiftStart,
     this.shiftEnd,
     this.shiftHoursLabel,
@@ -302,6 +306,13 @@ class EmployerJob {
         : asInt(json['experience_max']),
     experienceLabel: json['experience_label']?.toString(),
     shift: '${json['shift'] ?? ''}',
+    shifts: (json['shifts'] as List? ?? const [])
+        .map((value) => '$value')
+        .where((value) => value.isNotEmpty)
+        .toList(),
+    shiftLabels: (json['shift_labels'] as List? ?? const [])
+        .map((value) => '$value')
+        .toList(),
     shiftStart: json['shift_start']?.toString(),
     shiftEnd: json['shift_end']?.toString(),
     shiftHoursLabel: json['shift_hours_label']?.toString(),
@@ -405,6 +416,10 @@ class EmployerJob {
   final String? gender, genderLabel, workHoursPeriod, coreStart, coreEnd;
   final double? workHours;
   final List<Map<String, String>> shiftTimings;
+
+  /// Every shift the job offers (QA 7 Dec 2026); `shift` is the one its
+  /// hours belong to. Older servers send only `shift`.
+  final List<String> shifts, shiftLabels;
   final String? contactPhone, contactName, contactDesignation;
   final List<String> skills, perks;
   final bool isDraft;
@@ -464,6 +479,12 @@ class WorkerProfile {
     this.appliedSimilarCount = 0,
     this.rejected = false,
     this.rating = const Rating(),
+    this.gender,
+    this.age,
+    this.englishLevel,
+    this.skillCertificate,
+    this.resources = const [],
+    this.shiftPreferences = const [],
   });
   factory WorkerProfile.fromJson(Json json) => WorkerProfile(
     id: asInt(json['id']),
@@ -495,7 +516,18 @@ class WorkerProfile {
     appliedSimilarCount: asInt(json['applied_similar_count']),
     rejected: json['rejected'] == true,
     rating: Rating.fromJson(json['rating']),
+    gender: json['gender']?.toString(),
+    age: json['age'] == null ? null : asInt(json['age']),
+    englishLevel: json['english_level']?.toString(),
+    skillCertificate: json['skill_certificate']?.toString(),
+    resources: asStrings(json['resources']),
+    shiftPreferences: asStrings(json['shift_preferences']),
   );
+
+  /// The karigar's answers the Karigar Database filters use (QA 7 Dec 2026).
+  final String? gender, englishLevel, skillCertificate;
+  final int? age;
+  final List<String> resources, shiftPreferences;
   final int id, userId, experienceYears, expectedWage;
   final String name, bio, city, state, wageType;
   final String? phone, email, avatarUrl, education;

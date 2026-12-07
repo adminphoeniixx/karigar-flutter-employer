@@ -1382,42 +1382,60 @@ class _JobManageScreenState extends State<JobManageScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children:
-                  const [
-                    ('all', 'All'),
-                    ('pending', 'Pending'),
-                    ('shortlisted', 'Shortlisted'),
-                    ('interview', 'Interview'),
-                    ('hired', 'Hired'),
-                    ('rejected', 'Rejected'),
-                  ].map((item) {
-                    final selected = stage == item.$1;
-                    return ChoiceChip(
-                      selected: selected,
-                      showCheckmark: false,
-                      label: Text(
-                        '${context.tr(item.$2)} (${counts[item.$1] ?? 0})',
-                      ),
-                      selectedColor: AppColors.primary,
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      side: BorderSide(
-                        color: selected ? AppColors.primary : AppColors.line,
-                      ),
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : context.mutedText,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) {
-                        if (selected) return;
-                        setState(() => stage = item.$1);
-                        _load();
-                      },
-                    );
-                  }).toList(),
+            // One scrollable row of slim chips (QA 7 Dec 2026): they
+            // wrapped onto two rows and pushed the applicants down.
+            SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children:
+                    const [
+                      ('all', 'All'),
+                      ('pending', 'Pending'),
+                      ('shortlisted', 'Shortlisted'),
+                      ('interview', 'Interview'),
+                      ('hired', 'Hired'),
+                      ('rejected', 'Rejected'),
+                    ].map((item) {
+                      final selected = stage == item.$1;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          selected: selected,
+                          showCheckmark: false,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                          ),
+                          label: Text(
+                            '${context.tr(item.$2)} (${counts[item.$1] ?? 0})',
+                          ),
+                          selectedColor: AppColors.primary,
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.surface,
+                          side: BorderSide(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.line,
+                          ),
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.white : context.mutedText,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                          onSelected: (_) {
+                            if (selected) return;
+                            setState(() => stage = item.$1);
+                            _load();
+                          },
+                        ),
+                      );
+                    }).toList(),
+              ),
             ),
             const SizedBox(height: 12),
             if (loading)

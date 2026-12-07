@@ -4,6 +4,7 @@ import '../../widgets/localized_text.dart';
 import '../../widgets/contact_actions.dart';
 import '../../models/api_models.dart';
 import 'contacts_view.dart';
+import 'karigar_filters_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:employer_kariger_app/core/app_strings.dart';
@@ -16,7 +17,7 @@ import 'package:employer_kariger_app/widgets/common.dart';
 class WorkersScreen extends StatefulWidget {
   const WorkersScreen({
     super.key,
-    this.initialTab = 0,
+    this.initialTab = 2,
     this.initialContactFilters = const {},
   });
   final int initialTab;
@@ -61,7 +62,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
     tab = widget.initialTab.clamp(0, 3);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final tabContext = _tabKeys[tab].currentContext;
-      if (tabContext != null && tab != 0) {
+      if (tabContext != null && tab != 2) {
         Scrollable.ensureVisible(tabContext, alignment: .5);
       }
     });
@@ -216,10 +217,40 @@ class _WorkersScreenState extends State<WorkersScreen> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         actions: [
+          // Sort has its own icon, beside the filters (QA 7 Dec 2026).
+          if (tab == 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                key: const ValueKey('karigar-sort'),
+                onTap: _showSort,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    LucideIcons.arrowUpDown,
+                    size: 20,
+                    color:
+                        (advancedFilters['sort'] ?? 'best_match') ==
+                            'best_match'
+                        ? null
+                        : AppColors.primary,
+                  ),
+                ),
+              ),
+            ),
           if (tab == 0)
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: InkWell(
+                key: const ValueKey('karigar-filters'),
                 onTap: () => _showFilters(context),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
@@ -234,7 +265,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
                   child: Icon(
                     LucideIcons.listFilter,
                     size: 20,
-                    color: advancedFilters.isEmpty ? null : AppColors.primary,
+                    color: advancedFilters.keys.any(karigarFilterKeys.contains)
+                        ? AppColors.primary
+                        : null,
                   ),
                 ),
               ),
@@ -246,12 +279,19 @@ class _WorkersScreenState extends State<WorkersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: SizedBox(
               height: 38,
-              // Find, Database, Applicants, Rejected. The tab a tile
-              // opened (Applicants) sat off-screen at the right edge, cut to
-              // "Ap" (QA 4 Dec 2026): it is scrolled into view now.
+              // Applicants, Find, Database, Rejected: Applicants first and
+              // open by default (QA 7 Dec 2026). Indexes stay 0 Find,
+              // 1 Database, 2 Applicants, 3 Rejected for the callers.
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
+                  _DirectoryTab(
+                    key: _tabKeys[2],
+                    label: _counted('Applicants', 'applicants_total'),
+                    selected: tab == 2,
+                    onSelected: () => setState(() => tab = 2),
+                  ),
+                  const SizedBox(width: 8),
                   _DirectoryTab(
                     key: _tabKeys[0],
                     label: 'Find',
@@ -267,13 +307,6 @@ class _WorkersScreenState extends State<WorkersScreen> {
                     label: _counted('Database', 'database_total'),
                     selected: tab == 1,
                     onSelected: () => setState(() => tab = 1),
-                  ),
-                  const SizedBox(width: 8),
-                  _DirectoryTab(
-                    key: _tabKeys[2],
-                    label: _counted('Applicants', 'applicants_total'),
-                    selected: tab == 2,
-                    onSelected: () => setState(() => tab = 2),
                   ),
                   const SizedBox(width: 8),
                   _DirectoryTab(
@@ -562,6 +595,14 @@ class _WorkersScreenState extends State<WorkersScreen> {
     context,
   ).showSnackBar(SnackBar(content: Text(value)));
 
+  Future<void> _showSort() async {
+    final current = '${advancedFilters['sort'] ?? 'best_match'}';
+    final picked = await showKarigarSortSheet(context, current);
+    if (picked == null || picked == current || !mounted) return;
+    setState(() => advancedFilters = {...advancedFilters, 'sort': picked});
+    await _search();
+  }
+
   Future<void> _showFilters(BuildContext context) async {
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
@@ -569,7 +610,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black45,
-      builder: (_) => _WorkerFiltersSheet(
+      builder: (_) => KarigarFiltersSheet(
         initial: advancedFilters,
         categories: categories,
         initialCategory: category,
@@ -583,7 +624,11 @@ class _WorkersScreenState extends State<WorkersScreen> {
     final filters = Map<String, dynamic>.from(result);
     final selectedCategory = filters.remove('_category')?.toString() ?? 'All';
     setState(() {
-      advancedFilters = filters;
+      // The sort has its own icon now: keep it across filter changes.
+      advancedFilters = {
+        ...filters,
+        if (advancedFilters['sort'] != null) 'sort': advancedFilters['sort'],
+      };
       category = selectedCategory;
     });
     await _search(selectedCategory: selectedCategory);
@@ -792,7 +837,7 @@ class _WorkerResultCard extends StatelessWidget {
                           if (data.wage > 0) ...[
                             const SizedBox(width: 12),
                             Text(
-                              monthlyWage(data.wage),
+                              payText(data.wage, data.profile.wageType),
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -820,10 +865,12 @@ class _WorkerResultCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 7,
-              runSpacing: 7,
+              spacing: 5,
+              runSpacing: 5,
               children: data.skills
-                  .map((skill) => BrandChip(skill, neutral: true))
+                  .map(
+                    (skill) => BrandChip(skill, neutral: true, compact: true),
+                  )
                   .toList(),
             ),
             const SizedBox(height: 10),
@@ -942,477 +989,6 @@ class _WorkerResultCard extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-class _WorkerFiltersSheet extends StatefulWidget {
-  const _WorkerFiltersSheet({
-    required this.initial,
-    required this.categories,
-    required this.initialCategory,
-    required this.matchJobs,
-    required this.workerVerificationEnabled,
-  });
-  final Map<String, dynamic> initial;
-  final List<String> categories;
-  final String initialCategory;
-  final List<Json> matchJobs;
-  final bool workerVerificationEnabled;
-
-  @override
-  State<_WorkerFiltersSheet> createState() => _WorkerFiltersSheetState();
-}
-
-class _WorkerFiltersSheetState extends State<_WorkerFiltersSheet> {
-  bool verifiedOnly = false;
-  bool availableNow = false;
-  final selectedLanguages = <String>{};
-  final minWageController = TextEditingController();
-  final maxWageController = TextEditingController();
-  int? experienceMin;
-  int? radiusKm;
-  String sort = 'best_match';
-  late String selectedCategory;
-
-  /// "Matching skills": null = any, 'all' = every live job, or a job id.
-  String? matchJob;
-
-  Map<String, String> get _matchOptions => {
-    '': 'Any',
-    if (widget.matchJobs.isNotEmpty) 'all': 'Skills of all my live jobs',
-    for (final job in widget.matchJobs)
-      '${job['id']}': '${job['title']} · ${job['category']}',
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    selectedCategory = widget.initialCategory;
-    verifiedOnly = widget.initial['verified'] == 1;
-    availableNow = widget.initial['available'] == 1;
-    experienceMin = int.tryParse('${widget.initial['experience_min'] ?? ''}');
-    radiusKm = int.tryParse('${widget.initial['radius_km'] ?? ''}');
-    minWageController.text = '${widget.initial['wage_min'] ?? ''}';
-    maxWageController.text = '${widget.initial['wage_max'] ?? ''}';
-    sort = '${widget.initial['sort'] ?? 'best_match'}';
-    final initialMatch = widget.initial['match_job']?.toString();
-    matchJob = _matchOptions.containsKey(initialMatch) ? initialMatch : null;
-    final languages = widget.initial['languages'];
-    if (languages is Iterable) {
-      selectedLanguages.addAll(languages.map((item) => '$item'));
-    }
-  }
-
-  @override
-  void dispose() {
-    minWageController.dispose();
-    maxWageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FractionallySizedBox(
-    heightFactor: .88,
-    child: Container(
-      decoration: BoxDecoration(
-        color: context.cardSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 15),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.line,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const SizedBox(height: 17),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Filter karigars',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 17),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              children: [
-                const _FilterLabel('Trade / Category'),
-                _FilterSelect(
-                  selectedCategory,
-                  onTap: () => _pick<String>('Trade / Category', {
-                    for (final value in widget.categories) value: value,
-                  }, (value) => setState(() => selectedCategory = value)),
-                ),
-                const SizedBox(height: 16),
-                const _FilterLabel('Matching skills'),
-                _FilterSelect(
-                  _matchOptions[matchJob ?? ''] ?? 'Any',
-                  onTap: () => _pick<String>(
-                    'Matching skills',
-                    _matchOptions,
-                    (value) =>
-                        setState(() => matchJob = value.isEmpty ? null : value),
-                  ),
-                ),
-                if (widget.matchJobs.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Post a job to see karigars matching its skills.',
-                      style: TextStyle(fontSize: 12, color: context.mutedText),
-                    ),
-                  )
-                else if (matchJob != null)
-                  Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Karigars with this craft, or who applied to a similar job.',
-                      style: TextStyle(fontSize: 12, color: context.mutedText),
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                const _FilterLabel('Minimum experience'),
-                _FilterSelect(
-                  experienceMin == null ? 'Any' : '$experienceMin+ years',
-                  onTap: () => _pick<int>(
-                    'Minimum experience',
-                    const {
-                      0: 'Any',
-                      1: '1+ years',
-                      3: '3+ years',
-                      5: '5+ years',
-                    },
-                    (value) => setState(
-                      () => experienceMin = value == 0 ? null : value,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const _FilterLabel('Expected wage (₹/month)'),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _WageField(
-                        hint: 'Min 15000',
-                        controller: minWageController,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _WageField(
-                        hint: 'Max 30000',
-                        controller: maxWageController,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const _FilterLabel('Distance from site'),
-                _FilterSelect(
-                  radiusKm == null ? 'Any distance' : 'Within $radiusKm km',
-                  onTap: () => _pick<int>(
-                    'Distance from site',
-                    const {
-                      0: 'Any distance',
-                      3: 'Within 3 km',
-                      5: 'Within 5 km',
-                      10: 'Within 10 km',
-                    },
-                    (value) =>
-                        setState(() => radiusKm = value == 0 ? null : value),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const _FilterLabel('Speaks'),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: ['Hindi', 'Tamil', 'Telugu', 'English', 'Kannada']
-                      .map((language) {
-                        final selected = selectedLanguages.contains(language);
-                        return InkWell(
-                          onTap: () => setState(() {
-                            selected
-                                ? selectedLanguages.remove(language)
-                                : selectedLanguages.add(language);
-                          }),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? AppColors.brand50
-                                  : AppColors.card,
-                              border: Border.all(
-                                color: selected
-                                    ? AppColors.brand200
-                                    : AppColors.line,
-                              ),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              language,
-                              style: TextStyle(
-                                color: selected
-                                    ? AppColors.brandDark
-                                    : context.mutedText,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                        );
-                      })
-                      .toList(),
-                ),
-                const SizedBox(height: 16),
-                const _FilterLabel('Sort by'),
-                _FilterSelect(
-                  const {
-                        'best_match': 'Best match',
-                        'nearest': 'Nearest first',
-                        'rating': 'Highest rated',
-                        'experience': 'Most experienced',
-                        'wage_low': 'Lowest wage',
-                      }[sort] ??
-                      'Best match',
-                  onTap: () => _pick<String>('Sort by', const {
-                    'best_match': 'Best match',
-                    'nearest': 'Nearest first',
-                    'rating': 'Highest rated',
-                    'experience': 'Most experienced',
-                    'wage_low': 'Lowest wage',
-                  }, (value) => setState(() => sort = value)),
-                ),
-                const SizedBox(height: 11),
-                if (widget.workerVerificationEnabled)
-                  _FilterSwitch(
-                    label: 'Only KYC-verified',
-                    value: verifiedOnly,
-                    onChanged: (value) => setState(() => verifiedOnly = value),
-                  ),
-                _FilterSwitch(
-                  label: 'Available now',
-                  value: availableNow,
-                  onChanged: (value) => setState(() => availableNow = value),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 11, 18, 20),
-            decoration: BoxDecoration(
-              color: context.cardSurface,
-              border: Border(top: BorderSide(color: AppColors.line)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => setState(() {
-                      selectedCategory = 'All';
-                      matchJob = null;
-                      verifiedOnly = false;
-                      availableNow = false;
-                      selectedLanguages.clear();
-                      experienceMin = null;
-                      radiusKm = null;
-                      sort = 'best_match';
-                      minWageController.clear();
-                      maxWageController.clear();
-                    }),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      foregroundColor: AppColors.foreground,
-                      side: const BorderSide(color: AppColors.line),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                    child: const Text('Reset'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(context, {
-                      '_category': selectedCategory,
-                      if (matchJob != null) 'match_job': matchJob,
-                      if (experienceMin != null)
-                        'experience_min': experienceMin,
-                      if (num.tryParse(minWageController.text) != null)
-                        'wage_min': num.parse(minWageController.text),
-                      if (num.tryParse(maxWageController.text) != null)
-                        'wage_max': num.parse(maxWageController.text),
-                      if (selectedLanguages.isNotEmpty)
-                        'languages': selectedLanguages.toList(),
-                      if (widget.workerVerificationEnabled && verifiedOnly)
-                        'verified': 1,
-                      if (availableNow) 'available': 1,
-                      if (radiusKm != null) 'radius_km': radiusKm,
-                      'sort': sort,
-                    }),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                    ),
-                    child: const Text('Apply'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _pick<T>(
-    String title,
-    Map<T, String> options,
-    ValueChanged<T> onSelected,
-  ) async {
-    final value = await showModalBottomSheet<T>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            ...options.entries.map(
-              (entry) => ListTile(
-                title: Text(entry.value),
-                onTap: () => Navigator.pop(context, entry.key),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (value != null) onSelected(value);
-  }
-}
-
-class _FilterLabel extends StatelessWidget {
-  const _FilterLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 7),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-    ),
-  );
-}
-
-class _FilterSelect extends StatelessWidget {
-  const _FilterSelect(this.text, {this.onTap});
-  final String text;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: context.cardSurface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
-          const Icon(LucideIcons.chevronDown, size: 17),
-        ],
-      ),
-    ),
-  );
-}
-
-class _WageField extends StatelessWidget {
-  const _WageField({required this.hint, required this.controller});
-  final String hint;
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 46,
-    child: TextField(
-      controller: controller,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        prefixIconConstraints: const BoxConstraints(minWidth: 32),
-        prefixIcon: Center(
-          widthFactor: 1,
-          child: Text(
-            '₹',
-            style: TextStyle(color: context.mutedText, fontSize: 14),
-          ),
-        ),
-        hintText: hint,
-        contentPadding: const EdgeInsets.only(right: 13),
-      ),
-    ),
-  );
-}
-
-class _FilterSwitch extends StatelessWidget {
-  const _FilterSwitch({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 43,
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-          ),
-        ),
-        Transform.scale(
-          scale: .82,
-          child: Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primary,
-            activeThumbColor: Colors.white,
-          ),
-        ),
-      ],
     ),
   );
 }
