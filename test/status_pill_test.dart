@@ -67,7 +67,8 @@ void main() {
           'moderation': {'status': 'checking'},
         }),
       ),
-      'Checking…',
+      // The safety check reads "Under review" too since 3 Dec 2026.
+      'Under review',
     );
   });
 

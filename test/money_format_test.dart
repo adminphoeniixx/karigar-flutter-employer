@@ -12,11 +12,12 @@ void main() {
     expect(indianDigits(-1178), '-1,178');
   });
 
-  test('money keeps paise and adds the commas', () {
+  test('money keeps real paise and adds the commas', () {
     expect(money(1178.82), '₹1,178.82');
     expect(money('588.82'), '₹588.82');
-    expect(money(null), '₹0.00');
-    expect(money(150000), '₹1,50,000.00');
+    // Whole rupees drop the ".00" since 3 Dec 2026.
+    expect(money(null), '₹0');
+    expect(money(150000), '₹1,50,000');
   });
 
   test('monthlyWage still reads per month', () {

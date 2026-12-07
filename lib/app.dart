@@ -203,6 +203,7 @@ class _KarigarEmployerAppState extends State<KarigarEmployerApp> {
         locale: language.materialLocale,
         supportedLocales: const [
           Locale('en'),
+          Locale('en', 'IN'),
           Locale('hi'),
           Locale('ta'),
           Locale('te'),

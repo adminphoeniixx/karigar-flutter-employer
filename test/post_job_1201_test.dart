@@ -9,6 +9,7 @@ import 'package:employer_kariger_app/screens/jobs/post_job_screen.dart';
 import 'package:employer_kariger_app/services/employer_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -99,14 +100,15 @@ Future<void> next(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('a blank form reads 0%, not 25%', (tester) async {
+  // The % bar became a 4-step stepper on 28 Nov 2026: a blank form opens on
+  // step 1 with nothing ticked as done.
+  testWidgets('a blank form opens on step 1 with no step ticked', (
+    tester,
+  ) async {
     await openForm(tester, const PostJobScreen(), (_) {});
 
-    expect(find.text('0%'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).first, 'Mason');
-    await tester.pump();
-    expect(find.text('0%'), findsNothing);
+    expect(find.textContaining('STEP 1 OF 4'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.check), findsNothing);
   });
 
   testWidgets('the preview shows what was filled in, and it is all sent', (
@@ -120,7 +122,6 @@ void main() {
       asked.add(request.url);
       if (request.method == 'PUT') saved = Json.from(jsonDecode(request.body));
     });
-    expect(find.text('100%'), findsOneWidget);
     for (var step = 0; step < 3; step++) {
       await next(tester);
     }

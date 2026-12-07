@@ -396,6 +396,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unlock contact'));
     await tester.pumpAndSettle();
+    // An unlock asks first since 3 Dec 2026.
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pumpAndSettle();
     expect(unlocked, isTrue);
     expect(find.text('9876543210'), findsOneWidget);
     expect(find.text('Database · 1'), findsOneWidget);
