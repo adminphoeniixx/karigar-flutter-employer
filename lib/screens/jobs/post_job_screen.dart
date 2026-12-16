@@ -22,6 +22,8 @@ import 'package:employer_kariger_app/widgets/searchable_option_sheet.dart';
 import 'package:employer_kariger_app/widgets/shift_editors.dart';
 import 'package:employer_kariger_app/widgets/contact_email_field.dart';
 import 'package:employer_kariger_app/widgets/common.dart';
+import 'package:employer_kariger_app/widgets/format_toolbar.dart';
+import 'package:employer_kariger_app/widgets/formatted_text.dart';
 
 class PostJobScreen extends StatefulWidget {
   const PostJobScreen({super.key, this.job});
@@ -637,12 +639,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ],
               ),
               const SizedBox(height: 8),
+              FormatToolbar(
+                controller: otherRequirementsController,
+                maxLength: 500,
+              ),
               _Input(
                 hint:
                     'e.g. Must know silk embroidery. Bring your own scissors.',
                 controller: otherRequirementsController,
                 lines: 4,
                 maxLength: 500,
+                formatters: [BulletListFormatter()],
               ),
               Align(
                 alignment: Alignment.centerRight,
@@ -2263,10 +2270,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            FormatToolbar(controller: descriptionController),
             _Input(
               hint:
                   'What the work is, what the karigar must know, anything they should bring…',
               controller: descriptionController,
+              formatters: [BulletListFormatter()],
               lines: 5,
               errorText: _fieldErrors['description'],
               onChanged: (_) => _clearError('description'),
@@ -2327,7 +2337,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
           ),
           _previewRow('Bonus', givesIncentive ? _bonusText() : 'No'),
           if (otherRequirementsController.text.trim().isNotEmpty)
-            _previewRow('Note', otherRequirementsController.text.trim()),
+            _previewRow(
+              'Note',
+              FormattedTextParser.plain(otherRequirementsController.text),
+            ),
         ],
       ),
       const SizedBox(height: 14),
@@ -5629,8 +5642,12 @@ class _Input extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onTap,
+    this.formatters,
   });
   final String hint;
+
+  /// For a text box: e.g. Enter continuing a bullet list.
+  final List<TextInputFormatter>? formatters;
 
   /// "₹ " in front of an amount.
   final String? prefix;
@@ -5654,7 +5671,7 @@ class _Input extends StatelessWidget {
             FilteringTextInputFormatter.digitsOnly,
             if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
           ]
-        : null,
+        : formatters,
     maxLines: lines,
     maxLength: maxLength,
     decoration: InputDecoration(

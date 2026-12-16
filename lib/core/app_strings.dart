@@ -21,6 +21,10 @@ class AppStrings {
   }
 
   static const _employerHi = <String, String>{
+    // 16 Dec 2026: bold and bullet points in the description and note.
+    'Bold': 'बोल्ड',
+    'Bullet points': 'बुलेट पॉइंट',
+    'Select text, then tap B for bold or the list for bullet points.': 'टेक्स्ट चुनें, फिर बोल्ड के लिए B या पॉइंट के लिए लिस्ट दबाएं।',
     'More details': 'और जानकारी',
     '{count} years': '{count} साल',
     // QA 7 Dec 2026: Karigar Database filters + shifts.
@@ -791,6 +795,10 @@ class AppStrings {
   // actions in Roman Hindi. Text without a curated equivalent stays English,
   // so changing language never makes an action harder to understand.
   static const _hinglish = <String, String>{
+    // 16 Dec 2026: bold and bullet points in the description and note.
+    'Bold': 'Bold',
+    'Bullet points': 'Bullet points',
+    'Select text, then tap B for bold or the list for bullet points.': 'Text chunein, phir bold ke liye B ya points ke liye list dabayein.',
     'More details': 'Aur jaankari',
     '{count} years': '{count} saal',
     // QA 7 Dec 2026: Karigar Database filters + shifts.
