@@ -201,6 +201,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .join(' ');
 
   IconData _icon(String type) {
+    if (type.contains('invoice')) return LucideIcons.fileText;
     if (type.contains('plan')) return LucideIcons.walletCards;
     if (type.contains('message')) return LucideIcons.messageSquare;
     if (type.contains('application')) return LucideIcons.userPlus;
@@ -321,6 +322,7 @@ const notificationTitles = <String, String>{
   'job.moderation': 'Job check',
   'job.review_needed': 'Job needs a check',
   'plan.reminder': 'Plan reminder',
+  'invoice.ready': 'Invoice ready',
   'ai_credits.low': 'AI credits running low',
   'interview.reminder_call': 'Interview reminder call',
   'application.interview_reminder': 'Interview reminder',

@@ -21,6 +21,31 @@ class AppStrings {
   }
 
   static const _employerHi = <String, String>{
+    // 27 Dec 2026: legal name, GST through DigiLocker.
+    'Legal name *':
+        'कानूनी नाम *',
+    'Same as business name':
+        'व्यवसाय के नाम जैसा ही',
+    'As printed on your GST certificate or PAN card.':
+        'जैसा GST सर्टिफिकेट या PAN कार्ड पर लिखा है।',
+    'Verified through KYC. To change it, contact support.':
+        'KYC से वेरिफ़ाई है। बदलने के लिए सपोर्ट से संपर्क करें।',
+    'Enter the legal name, as on your GST certificate or PAN card.':
+        'कानूनी नाम लिखें, जैसा GST सर्टिफिकेट या PAN कार्ड पर है।',
+    'Enter the name of the business, not an email, phone number or link.':
+        'व्यवसाय का नाम लिखें, ईमेल, फ़ोन नंबर या लिंक नहीं।',
+    'Enter the contact person name.':
+        'संपर्क व्यक्ति का नाम लिखें।',
+    'Verify GST with DigiLocker':
+        'DigiLocker से GST वेरिफ़ाई करें',
+    'GST verified with DigiLocker. No photo needed.':
+        'DigiLocker से GST वेरिफ़ाई हो गया। फ़ोटो की ज़रूरत नहीं।',
+    'Aadhaar verified with DigiLocker. No number or photo needed.':
+        'DigiLocker से आधार वेरिफ़ाई हो गया। नंबर या फ़ोटो की ज़रूरत नहीं।',
+    'DigiLocker verification was not completed. Try again, or upload a photo of your GST certificate.':
+        'DigiLocker वेरिफ़िकेशन पूरा नहीं हुआ। फिर कोशिश करें, या GST सर्टिफिकेट की फ़ोटो अपलोड करें।',
+    'Invoice ready':
+        'इनवॉइस तैयार',
     // 16 Dec 2026: bold and bullet points in the description and note.
     'Bold': 'बोल्ड',
     'Bullet points': 'बुलेट पॉइंट',
@@ -730,7 +755,7 @@ class AppStrings {
     'Karigars will see this contact name on your job posts.':
         'कारीगर आपकी जॉब पोस्ट पर यही संपर्क नाम देखेंगे।',
     'Tell us about your work': 'अपने काम के बारे में बताएं',
-    'This helps us show you the right workers.':
+    'This helps us show you the right karigars.':
         'इससे हम आपको सही कारीगर दिखा पाएंगे।',
     'Tell us about your business': 'अपने बिज़नेस के बारे में बताएं',
     'This appears on your public employer profile.':
@@ -747,7 +772,7 @@ class AppStrings {
     'Add a skill': 'हुनर जोड़ें',
     'e.g. Water tank cleaning': 'जैसे पानी की टंकी साफ़ करना',
     'Verify your identity': 'अपनी पहचान वेरिफ़ाई करें',
-    'Add personal and residence proof to build trust with workers. You can also do this later.':
+    'Add personal and residence proof to build trust with karigars. You can also do this later.':
         'कारीगरों का भरोसा पाने के लिए पहचान और पते का सबूत जोड़ें। यह बाद में भी कर सकते हैं।',
     'Personal proof': 'पहचान का सबूत',
     'Aadhaar or another identity document': 'आधार या कोई और पहचान पत्र',
@@ -795,6 +820,31 @@ class AppStrings {
   // actions in Roman Hindi. Text without a curated equivalent stays English,
   // so changing language never makes an action harder to understand.
   static const _hinglish = <String, String>{
+    // 27 Dec 2026: legal name, GST through DigiLocker.
+    'Legal name *':
+        'Legal naam *',
+    'Same as business name':
+        'Business ke naam jaisa hi',
+    'As printed on your GST certificate or PAN card.':
+        'Jaisa GST certificate ya PAN card par likha hai.',
+    'Verified through KYC. To change it, contact support.':
+        'KYC se verified hai. Badalne ke liye support se baat karein.',
+    'Enter the legal name, as on your GST certificate or PAN card.':
+        'Legal naam likhein, jaisa GST certificate ya PAN card par hai.',
+    'Enter the name of the business, not an email, phone number or link.':
+        'Business ka naam likhein, email, phone number ya link nahi.',
+    'Enter the contact person name.':
+        'Contact person ka naam likhein.',
+    'Verify GST with DigiLocker':
+        'DigiLocker se GST verify karein',
+    'GST verified with DigiLocker. No photo needed.':
+        'DigiLocker se GST verify ho gaya. Photo ki zaroorat nahi.',
+    'Aadhaar verified with DigiLocker. No number or photo needed.':
+        'DigiLocker se Aadhaar verify ho gaya. Number ya photo ki zaroorat nahi.',
+    'DigiLocker verification was not completed. Try again, or upload a photo of your GST certificate.':
+        'DigiLocker verification poora nahi hua. Dobara try karein, ya GST certificate ki photo upload karein.',
+    'Invoice ready':
+        'Invoice ready',
     // 16 Dec 2026: bold and bullet points in the description and note.
     'Bold': 'Bold',
     'Bullet points': 'Bullet points',
@@ -1402,7 +1452,7 @@ class AppStrings {
     'Karigars will see this contact name on your job posts.':
         'Karigar aapki job post par yahi contact naam dekhenge.',
     'Tell us about your work': 'Apne kaam ke baare mein batayein',
-    'This helps us show you the right workers.':
+    'This helps us show you the right karigars.':
         'Isse hum aapko sahi karigar dikha payenge.',
     'Tell us about your business': 'Apne business ke baare mein batayein',
     'This appears on your public employer profile.':
@@ -1420,7 +1470,7 @@ class AppStrings {
     'Add a skill': 'Skill jodein',
     'e.g. Water tank cleaning': 'jaise paani ki tanki saaf karna',
     'Verify your identity': 'Apni pehchaan verify karein',
-    'Add personal and residence proof to build trust with workers. You can also do this later.':
+    'Add personal and residence proof to build trust with karigars. You can also do this later.':
         'Karigaron ka bharosa paane ke liye ID aur address proof jodein. Ye baad mein bhi kar sakte hain.',
     'Personal proof': 'ID proof',
     'Aadhaar or another identity document': 'Aadhaar ya koi aur ID document',

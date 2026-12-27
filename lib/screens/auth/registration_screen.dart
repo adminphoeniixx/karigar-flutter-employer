@@ -2,6 +2,7 @@ import 'onboarding_screen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:employer_kariger_app/core/business_name.dart';
 import 'package:employer_kariger_app/core/gstin.dart';
 import 'dart:ui' as ui;
 import 'package:employer_kariger_app/core/analytics/meta_analytics.dart';
@@ -37,6 +38,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final selectedTrades = <String>{};
   final nameController = TextEditingController();
   final companyController = TextEditingController();
+  final legalNameController = TextEditingController();
   final addressController = TextEditingController();
   final areaController = TextEditingController();
   final gstinController = TextEditingController();
@@ -149,6 +151,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'name': nameController.text,
       'hiring_as': hiringAs,
       'company': companyController.text,
+      'legal_name': legalNameController.text,
       'company_size': companySize,
       'industry': industry,
       'industry_other': industryOtherController.text,
@@ -193,6 +196,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       nameController.text = text('name') ?? nameController.text;
       hiringAs = text('hiring_as') ?? hiringAs;
       companyController.text = text('company') ?? '';
+      legalNameController.text = text('legal_name') ?? '';
       companySize = text('company_size') ?? companySize;
       industry = text('industry');
       industryOtherController.text = text('industry_other') ?? '';
@@ -607,8 +611,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       error = 'Enter your full name.';
     } else if (step == 1 &&
         hiringAs != 'individual' &&
-        companyController.text.trim().isEmpty) {
-      error = 'Enter your business or company name.';
+        _businessNamesProblem() != null) {
+      error = _businessNamesProblem();
     } else if (step == 1 && industry == null) {
       // An individual's step 2 asks for the type of work, not an industry.
       error = hiringAs == 'individual'
@@ -629,6 +633,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return error == null;
   }
 
+  String? _businessNamesProblem() =>
+      companyNameProblem(companyController.text) ??
+      legalNameProblem(legalNameController.text);
+
   List<_SetupError> _missingFinishFields() {
     final missing = <_SetupError>[];
     if (nameController.text.trim().isEmpty) {
@@ -637,8 +645,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (hiringAs.trim().isEmpty) {
       missing.add(const _SetupError(0, 'Choose who you are hiring as.'));
     }
-    if (hiringAs != 'individual' && companyController.text.trim().isEmpty) {
-      missing.add(const _SetupError(1, 'Enter your business name.'));
+    if (hiringAs != 'individual') {
+      for (final problem in {
+        companyNameProblem(companyController.text),
+        legalNameProblem(legalNameController.text),
+      }.nonNulls) {
+        missing.add(_SetupError(1, problem));
+      }
     }
     if (industry == null || industry!.trim().isEmpty) {
       missing.add(const _SetupError(1, 'Choose your industry.'));
@@ -795,7 +808,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
     final success = await AppScope.of(context).profile.save({
       'name': nameController.text.trim(),
-      'company_name': companyController.text.trim(),
+      'company_name': hiringAs == 'individual'
+          ? null
+          : companyController.text.trim(),
+      if (hiringAs != 'individual')
+        'legal_name': legalNameController.text.trim(),
       'hiring_as': hiringAs,
       'industry': industry,
       if (hiringAs == 'individual' &&
@@ -914,6 +931,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _setupErrorTimer?.cancel();
     nameController.dispose();
     companyController.dispose();
+    legalNameController.dispose();
     addressController.dispose();
     areaController.dispose();
     gstinController.dispose();
@@ -1043,7 +1061,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         if (hiringAs == 'individual') {
           return _section(
             title: 'Tell us about your work',
-            subtitle: 'This helps us show you the right workers.',
+            subtitle: 'This helps us show you the right karigars.',
             children: [
               const _FieldLabel('Type of work *'),
               ...individualWorkTypes.map((item) {
@@ -1118,6 +1136,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 controller: companyController,
               ),
               const SizedBox(height: 16),
+              const _FieldLabel('Legal name *'),
+              _Input(
+                hint: context.tr(
+                  'As printed on your GST certificate or PAN card.',
+                ),
+                controller: legalNameController,
+                maxLength: 150,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () =>
+                      legalNameController.text = companyController.text.trim(),
+                  child: const Text('Same as business name'),
+                ),
+              ),
+              const SizedBox(height: 4),
             ],
             // Required on Continue, so marked like the name above.
             const _FieldLabel('Industry *'),
@@ -1330,7 +1365,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             title: 'Verify your identity',
             titleTrailing: const _OptionalPill(),
             subtitle:
-                'Add personal and residence proof to build trust with workers. You can also do this later.',
+                'Add personal and residence proof to build trust with karigars. You can also do this later.',
             children: [
               _VerificationOption(
                 icon: LucideIcons.idCard,

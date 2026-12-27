@@ -390,6 +390,13 @@ class EmployerApiService {
     required Map<String, File> files,
   }) => client.multipart('/employer/kyc', fields: fields, files: files);
   Future<Json> startKycDigiLocker() => client.post('/employer/kyc/digilocker');
+  Future<Json> startGstDigiLocker({
+    required String gstin,
+    String? businessType,
+  }) => client.post(
+    '/employer/kyc/digilocker/gst',
+    body: {'gstin': gstin, 'consent': true, 'business_type': ?businessType},
+  );
   Future<Json> kycDigiLockerStatus(String reference) =>
       client.get('/employer/kyc/digilocker/$reference');
 

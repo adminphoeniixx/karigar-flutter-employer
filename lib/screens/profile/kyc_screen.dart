@@ -12,6 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/app_scope.dart';
+import '../../core/gstin.dart';
 import '../../core/theme.dart';
 
 class KycScreen extends StatefulWidget {
@@ -41,8 +42,12 @@ class _KycScreenState extends State<KycScreen> {
   Map<String, dynamic> kyc = const {};
   Map<String, dynamic> fieldErrors = const {};
   Map<String, dynamic> digilocker = const {};
+
+  /// The GST record fetched through DigiLocker (`digilocker_gst`).
+  Map<String, dynamic> digilockerGst = const {};
+  bool gstConsent = false, digilockerBusy = false;
   String? gstin;
-  String? type, error, digilockerMessage;
+  String? type, error, digilockerMessage, gstMessage;
   bool loading = true, submitting = false;
 
   @override
@@ -87,6 +92,9 @@ class _KycScreenState extends State<KycScreen> {
       digilocker = response['digilocker'] is Map
           ? Map<String, dynamic>.from(response['digilocker'] as Map)
           : const {};
+      digilockerGst = response['digilocker_gst'] is Map
+          ? Map<String, dynamic>.from(response['digilocker_gst'] as Map)
+          : const {};
       final business = response['business'] is Map
           ? Map<String, dynamic>.from(response['business'] as Map)
           : const {};
@@ -130,9 +138,11 @@ class _KycScreenState extends State<KycScreen> {
   void _prefill() {
     final profile = AppScope.of(context).profile.profile;
     if (legalName.text.trim().isEmpty) {
-      final name =
-          widget.initialName ??
-          '${AppScope.of(context).auth.user?['name'] ?? ''}';
+      // A business's legal name is never the contact person's name.
+      final name = _individual
+          ? widget.initialName ??
+                '${AppScope.of(context).auth.user?['name'] ?? ''}'
+          : '${digilockerGst['legal_name'] ?? profile?.legalName ?? profile?.companyName ?? ''}';
       legalName.text = name.trim();
     }
     if (address.text.trim().isEmpty) {
@@ -217,6 +227,21 @@ class _KycScreenState extends State<KycScreen> {
       (await SharedPreferences.getInstance()).remove(_draftKey);
 
   bool get _individual => type == 'individual';
+
+  bool get _aadhaarVerified => digilocker['verified'] == true;
+
+  /// The GST number in the box is the one DigiLocker fetched, so its
+  /// certificate is not needed.
+  bool get _gstVerified {
+    final fetched = '${digilockerGst['gstin'] ?? ''}';
+    return digilockerGst['verified'] == true &&
+        fetched.isNotEmpty &&
+        normalizeGstin(forms['gst']?.number.text ?? '') == fetched;
+  }
+
+  /// What DigiLocker already vouches for needs no photo.
+  bool _verifiedByDigiLocker(String key) =>
+      (key == 'aadhaar' && _aadhaarVerified) || (key == 'gst' && _gstVerified);
 
   void _closeWhenVerificationDisabled() {
     if (!mounted) return;
@@ -320,6 +345,8 @@ class _KycScreenState extends State<KycScreen> {
         .map((item) => Map<String, dynamic>.from(item));
     for (final entry in forms.entries) {
       final key = entry.key, form = entry.value;
+      // Verified through DigiLocker: neither a number nor a photo.
+      if (key == 'aadhaar' && _aadhaarVerified) continue;
       final saved = _first(
         savedDocuments,
         (document) => '${document['type']}' == key,
@@ -381,8 +408,7 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   bool _needsPhoto(String key, Map<String, dynamic>? saved) {
-    if (saved?['has_file'] == true) return false;
-    return true;
+    return saved?['has_file'] != true && !_verifiedByDigiLocker(key);
   }
 
   String? _fieldError(String key) {
@@ -391,55 +417,170 @@ class _KycScreenState extends State<KycScreen> {
     return value?.toString();
   }
 
-  Future<void> _verifyDigiLocker() async {
-    try {
-      final response = await AppScope.of(context).api.startKycDigiLocker();
-      final url = Uri.tryParse('${response['authorization_url'] ?? ''}');
-      final reference = '${response['reference'] ?? ''}';
-      final returnUrlPrefix = '${response['return_url_prefix'] ?? ''}';
-      if (url == null || reference.isEmpty || returnUrlPrefix.isEmpty) {
-        throw const ApiException('Unable to start DigiLocker verification.');
-      }
-      if (!mounted) return;
-      final navigator = Navigator.of(context);
-      final completed = await navigator.push<bool>(
-        MaterialPageRoute(
-          builder: (_) => _DigiLockerBrowser(
-            authorizationUrl: url,
-            returnUrlPrefix: returnUrlPrefix,
-          ),
+  /// Opens DigiLocker and, once the user is back, asks the server how it
+  /// went. Null when they closed it before finishing.
+  Future<Map<String, dynamic>?> _runDigiLocker(
+    Future<Map<String, dynamic>> starting,
+  ) async {
+    final api = AppScope.of(context).api;
+    final navigator = Navigator.of(context);
+    final response = await starting;
+    final url = Uri.tryParse('${response['authorization_url'] ?? ''}');
+    final reference = '${response['reference'] ?? ''}';
+    final returnUrlPrefix = '${response['return_url_prefix'] ?? ''}';
+    if (url == null || reference.isEmpty || returnUrlPrefix.isEmpty) {
+      throw const ApiException('Unable to start DigiLocker verification.');
+    }
+    if (!mounted) return null;
+    final completed = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _DigiLockerBrowser(
+          authorizationUrl: url,
+          returnUrlPrefix: returnUrlPrefix,
         ),
+      ),
+    );
+    return completed == true ? await api.kycDigiLockerStatus(reference) : null;
+  }
+
+  Future<void> _verifyDigiLocker() => _digiLockerStep(
+    showMessage: (message) => digilockerMessage = message,
+    run: () async {
+      final status = await _runDigiLocker(
+        AppScope.of(context).api.startKycDigiLocker(),
       );
       if (!mounted) return;
-      if (completed != true) {
-        setState(
-          () => digilockerMessage =
-              'DigiLocker verification was not completed. You can try again or type your Aadhaar number.',
-        );
-        return;
-      }
-      final status = await AppScope.of(
-        context,
-      ).api.kycDigiLockerStatus(reference);
-      if (!mounted) return;
+      // The server says "passed"; waiting for "verified" showed every
+      // finished Aadhaar as not done.
+      final passed = status?['status'] == 'passed';
       setState(() {
-        digilocker = status;
-        digilockerMessage = status['status'] == 'verified'
+        if (passed) digilocker = {...digilocker, ...?status, 'verified': true};
+        digilockerMessage = passed
             ? null
+            : status == null
+            ? 'DigiLocker verification was not completed. You can try again or type your Aadhaar number.'
             : '${status['message'] ?? 'Complete verification in DigiLocker, then check again.'}';
       });
-      if (status['status'] == 'verified') {
-        _message('Aadhaar verified with DigiLocker.');
+      if (passed) _message('Aadhaar verified with DigiLocker.');
+    },
+  );
+
+  Future<void> _verifyGst() => _digiLockerStep(
+    showMessage: (message) => gstMessage = message,
+    run: () async {
+      final typed = normalizeGstin(forms['gst']?.number.text ?? '');
+      final problem = gstinProblem(typed);
+      if (problem != null) {
+        setState(() => gstMessage = problem);
+        return;
       }
+      final status = await _runDigiLocker(
+        AppScope.of(
+          context,
+        ).api.startGstDigiLocker(gstin: typed, businessType: type),
+      );
+      if (!mounted) return;
+      final gst = status?['gst'];
+      final passed = status?['status'] == 'passed' && gst is Map;
+      setState(() {
+        if (passed) {
+          final legal = '${status?['name'] ?? ''}'.trim();
+          digilockerGst = {
+            ...digilockerGst,
+            ...Map<String, dynamic>.from(gst),
+            'legal_name': legal,
+            'verified': true,
+          };
+          if (legal.isNotEmpty) legalName.text = legal;
+          if (address.text.trim().isEmpty) {
+            address.text = '${gst['address'] ?? ''}';
+          }
+        }
+        gstMessage = passed
+            ? null
+            : '${status?['message'] ?? 'DigiLocker verification was not completed. Try again, or upload a photo of your GST certificate.'}';
+      });
+      if (passed) await _saveDraft();
+    },
+  );
+
+  Future<void> _digiLockerStep({
+    required void Function(String message) showMessage,
+    required Future<void> Function() run,
+  }) async {
+    if (digilockerBusy) return;
+    setState(() => digilockerBusy = true);
+    try {
+      await run();
     } on ApiException catch (e) {
       if (e.code == 'verification_disabled') {
         _closeWhenVerificationDisabled();
       } else if (mounted) {
-        setState(() => digilockerMessage = e.message);
+        setState(() {
+          // Switched off on the server: the photo is the only way.
+          if (e.statusCode == 404) {
+            digilockerGst = {...digilockerGst, 'available': false};
+          }
+          showMessage(e.message);
+        });
       }
     } catch (e) {
-      if (mounted) setState(() => digilockerMessage = errorText(e));
+      if (mounted) setState(() => showMessage(errorText(e)));
+    } finally {
+      if (mounted) setState(() => digilockerBusy = false);
     }
+  }
+
+  /// Under the GST number: DigiLocker instead of a certificate photo.
+  Widget? _gstDigiLocker() {
+    if (_gstVerified) {
+      return _VerifiedNote(
+        'GST verified with DigiLocker. No photo needed.',
+        detail: [digilockerGst['legal_name'], digilockerGst['trade_name']]
+            .map((part) => '${part ?? ''}'.trim())
+            .where((part) => part.isNotEmpty)
+            .toSet()
+            .join(' · '),
+      );
+    }
+    if (digilockerGst['available'] != true) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CheckboxListTile(
+          value: gstConsent,
+          onChanged: (value) => setState(() => gstConsent = value ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          // Word for word from the server, never translated (DigiLocker rule).
+          title: material.Text(
+            '${digilockerGst['consent_text'] ?? ''}',
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed:
+              gstConsent &&
+                  !digilockerBusy &&
+                  (forms['gst']?.number.text.trim().isNotEmpty ?? false)
+              ? _verifyGst
+              : null,
+          icon: const Icon(LucideIcons.shieldCheck, size: 18),
+          label: const Text('Verify GST with DigiLocker'),
+        ),
+        if (gstMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              gstMessage!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   void _typeAadhaarNumber() {
@@ -584,7 +725,21 @@ class _KycScreenState extends State<KycScreen> {
                       setState(() => e.value.file = null);
                       _saveDraft();
                     },
-                    onChanged: _saveDraft,
+                    onChanged: () {
+                      // The GST button and "verified" follow the number typed.
+                      if (e.key == 'gst') setState(() {});
+                      _saveDraft();
+                    },
+                    digilocker: switch (e.key) {
+                      'gst' => _gstDigiLocker(),
+                      'aadhaar' when _aadhaarVerified => _VerifiedNote(
+                        'Aadhaar verified with DigiLocker. No number or photo needed.',
+                        detail: '${digilocker['masked_aadhaar'] ?? ''}',
+                      ),
+                      _ => null,
+                    },
+                    hideNumber: e.key == 'aadhaar' && _aadhaarVerified,
+                    hidePhoto: _verifiedByDigiLocker(e.key),
                     photoRequired: _needsPhoto(e.key, saved),
                     check: saved?['check'] is Map
                         ? Map<String, dynamic>.from(saved!['check'] as Map)
@@ -626,12 +781,12 @@ class _KycScreenState extends State<KycScreen> {
                       ),
                     ),
                   OutlinedButton.icon(
-                    onPressed: digilocker['verified'] == true
+                    onPressed: _aadhaarVerified || digilockerBusy
                         ? null
                         : _verifyDigiLocker,
                     icon: const Icon(LucideIcons.shieldCheck),
                     label: Text(
-                      digilocker['verified'] == true
+                      _aadhaarVerified
                           ? 'Aadhaar verified with DigiLocker'
                           : 'Verify with DigiLocker',
                     ),
@@ -753,6 +908,34 @@ class _KycScreenState extends State<KycScreen> {
   }
 }
 
+/// Green tick for a document DigiLocker has already confirmed.
+class _VerifiedNote extends StatelessWidget {
+  const _VerifiedNote(this.text, {this.detail = ''});
+  final String text, detail;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Icon(LucideIcons.circleCheck, color: AppColors.green, size: 20),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (detail.isNotEmpty)
+              material.Text(
+                detail,
+                style: TextStyle(color: context.mutedText, fontSize: 12),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
 class _DocumentForm {
   final number = TextEditingController();
   final numberFocus = FocusNode();
@@ -774,6 +957,9 @@ class _DocumentCard extends StatelessWidget {
     required this.onRemove,
     required this.onChanged,
     this.excludeProofs = const {},
+    this.digilocker,
+    this.hideNumber = false,
+    this.hidePhoto = false,
     this.check,
     this.errorText,
     this.fileError,
@@ -783,7 +969,8 @@ class _DocumentCard extends StatelessWidget {
   final _DocumentForm form;
   final VoidCallback pick, onRemove, onChanged;
   final Set<String> excludeProofs;
-  final bool photoRequired;
+  final Widget? digilocker;
+  final bool photoRequired, hideNumber, hidePhoto;
   final Map<String, dynamic>? check;
   final String? errorText, fileError;
   @override
@@ -834,7 +1021,7 @@ class _DocumentCard extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 8),
-            ] else ...[
+            ] else if (!hideNumber) ...[
               _KycLabel('$label number *'),
               TextField(
                 controller: form.number,
@@ -857,8 +1044,14 @@ class _DocumentCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (digilocker != null) ...[
+              const SizedBox(height: 10),
+              digilocker!,
+            ],
             const SizedBox(height: 10),
-            if (form.file != null)
+            if (hidePhoto)
+              const SizedBox.shrink()
+            else if (form.file != null)
               // What was picked, with a way to take it back: only the file
               // name showed in the button before.
               Container(
@@ -1006,7 +1199,7 @@ class _DigiLockerBrowser extends StatefulWidget {
 
 class _DigiLockerBrowserState extends State<_DigiLockerBrowser> {
   late final WebViewController _controller;
-  var _loading = true;
+  var _loading = true, _done = false;
 
   @override
   void initState() {
@@ -1029,7 +1222,9 @@ class _DigiLockerBrowserState extends State<_DigiLockerBrowser> {
   }
 
   void _checkForCompletion(String url) {
-    if (url.startsWith(widget.returnUrlPrefix) && mounted) {
+    // Reported twice (request, then page start): a second pop closed KYC too.
+    if (!_done && url.startsWith(widget.returnUrlPrefix) && mounted) {
+      _done = true;
       Navigator.of(context).pop(true);
     }
   }

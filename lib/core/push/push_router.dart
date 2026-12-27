@@ -7,6 +7,7 @@ import '../../screens/jobs/job_manage_screen.dart';
 import '../../screens/jobs/jobs_screen.dart';
 import '../../screens/messages/messages_screen.dart';
 import '../../screens/profile/kyc_screen.dart';
+import '../../screens/profile/order_history_screen.dart';
 import '../../screens/profile/plans_screen.dart';
 import '../../services/employer_api_service.dart';
 import '../data.dart';
@@ -38,6 +39,8 @@ Future<Widget?> screenForNotification(
       );
     case 'ai_credits.low':
       return const AiCreditsScreen();
+    case 'invoice.ready':
+      return const OrderHistoryScreen();
     case 'kyc.reviewed':
       return const KycScreen();
   }

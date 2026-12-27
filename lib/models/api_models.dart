@@ -29,6 +29,7 @@ class EmployerProfile {
     required this.id,
     required this.name,
     required this.companyName,
+    this.legalName,
     this.hiringAs,
     this.industry,
     this.industryOther,
@@ -55,6 +56,7 @@ class EmployerProfile {
     id: asInt(json['id']),
     name: '${json['name'] ?? ''}',
     companyName: '${json['company_name'] ?? ''}',
+    legalName: json['legal_name']?.toString(),
     hiringAs: json['hiring_as']?.toString(),
     industry: json['industry']?.toString(),
     industryOther: json['industry_other']?.toString(),
@@ -80,7 +82,8 @@ class EmployerProfile {
   final int id;
   final String name;
   final String companyName;
-  final String? hiringAs,
+  final String? legalName,
+      hiringAs,
       industry,
       industryOther,
       hiringFrequency,

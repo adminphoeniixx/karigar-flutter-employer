@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:employer_kariger_app/core/business_name.dart';
 import 'package:employer_kariger_app/core/gstin.dart';
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 
@@ -50,6 +51,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final gstinController = TextEditingController();
   final gstinFocusNode = FocusNode();
   final companyController = TextEditingController();
+  final legalNameController = TextEditingController();
+  String? companyError, legalNameError;
+
+  /// Someone hiring for their own home has no business to name.
+  bool individual = false;
+
+  /// Checked against the documents: the server no longer changes it.
+  bool legalNameLocked = false;
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
   final industryController = TextEditingController();
@@ -84,6 +93,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     if (!mounted) return;
     if (profile != null) {
       companyController.text = profile.companyName;
+      legalNameController.text = profile.legalName ?? '';
+      individual = profile.hiringAs == 'individual';
+      legalNameLocked =
+          profile.verified && legalNameController.text.trim().isNotEmpty;
       emailController.text = (profile.email ?? '').endsWith('@phone.karigar')
           ? ''
           : profile.email ?? '';
@@ -208,13 +221,26 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Future<void> _save() async {
     if (saving) return;
-    if (companyController.text.trim().isEmpty ||
-        nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Business name and contact person are required.'),
-        ),
-      );
+    final companyProblem = individual
+        ? null
+        : companyNameProblem(companyController.text);
+    final legalProblem = individual || legalNameLocked
+        ? null
+        : legalNameProblem(legalNameController.text);
+    setState(() {
+      companyError = companyProblem;
+      legalNameError = legalProblem;
+    });
+    final nameProblem =
+        companyProblem ??
+        legalProblem ??
+        (nameController.text.trim().isEmpty
+            ? 'Enter the contact person name.'
+            : null);
+    if (nameProblem != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(nameProblem)));
       return;
     }
     final email = emailController.text.trim();
@@ -249,7 +275,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       'gstin': gstinController.text.trim().isEmpty
           ? null
           : normalizeGstin(gstinController.text),
-      'company_name': companyController.text.trim(),
+      if (!individual) 'company_name': companyController.text.trim(),
+      if (!individual && !legalNameLocked)
+        'legal_name': legalNameController.text.trim(),
       'name': nameController.text.trim(),
       'phone': phoneController.text.replaceAll(RegExp(r'\D'), ''),
       'industry': industryController.text.trim(),
@@ -347,6 +375,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       emailController,
       gstinController,
       companyController,
+      legalNameController,
       nameController,
       phoneController,
       industryController,
@@ -439,11 +468,28 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                LabeledField(
-                  'Business name',
-                  hint: 'Sri Sai Constructions',
-                  controller: companyController,
-                ),
+                if (!individual) ...[
+                  LabeledField(
+                    'Business name',
+                    hint: 'Sri Sai Constructions',
+                    controller: companyController,
+                    errorText: companyError,
+                  ),
+                  LabeledField(
+                    'Legal name *',
+                    hint: context.tr(
+                      'As printed on your GST certificate or PAN card.',
+                    ),
+                    controller: legalNameController,
+                    errorText: legalNameError,
+                    readOnly: legalNameLocked,
+                    helperText: legalNameLocked
+                        ? context.tr(
+                            'Verified through KYC. To change it, contact support.',
+                          )
+                        : null,
+                  ),
+                ],
                 LabeledField(
                   'Contact person',
                   hint: 'Anil Sharma',

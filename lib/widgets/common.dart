@@ -324,7 +324,11 @@ class LabeledField extends StatelessWidget {
     this.focusNode,
     this.inputFormatters,
     this.textCapitalization = TextCapitalization.none,
+    this.readOnly = false,
+    this.helperText,
   });
+  final bool readOnly;
+  final String? helperText;
   final String label;
   final String? hint;
   final int lines;
@@ -354,10 +358,14 @@ class LabeledField extends StatelessWidget {
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           textCapitalization: textCapitalization,
+          readOnly: readOnly,
           decoration: InputDecoration(
             hintText: hint,
             counterText: maxLength == null ? null : '',
-            errorText: errorText,
+            errorText: errorText == null ? null : context.tr(errorText!),
+            errorMaxLines: 3,
+            helperText: helperText,
+            helperMaxLines: 2,
           ),
         ),
       ],

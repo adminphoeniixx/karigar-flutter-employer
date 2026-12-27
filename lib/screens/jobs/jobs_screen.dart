@@ -535,7 +535,7 @@ class _EmptyJobs extends StatelessWidget {
     final message = switch (status) {
       'draft' => 'Your saved job drafts will appear here.',
       'closed' => 'Closed job listings will appear here.',
-      _ => 'Post a job to start receiving applications from skilled workers.',
+      _ => 'Post a job to start receiving applications from skilled karigars.',
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 88, left: 36, right: 36),
