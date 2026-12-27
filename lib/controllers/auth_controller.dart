@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/business_name.dart';
 import '../models/api_models.dart';
 import '../services/employer_api_service.dart';
 import 'base_controller.dart';
@@ -39,9 +40,21 @@ class AuthController extends BaseController {
   }
 
   /// Sign-up was finished or skipped on this phone.
-  Future<void> signupFinished(String hiringAs) async {
+  Future<void> signupFinished(
+    String hiringAs, {
+    String company = '',
+    String legal = '',
+  }) => profileSaved({
+    'hiring_as': hiringAs,
+    if (company.isNotEmpty) 'company_name': company,
+    if (legal.isNotEmpty) 'legal_name': legal,
+  });
+
+  /// Profile answers the server just accepted, so an offline start does not
+  /// ask for them again.
+  Future<void> profileSaved(Map<String, dynamic> values) async {
     if (user == null) return;
-    user = {...user!, 'hiring_as': hiringAs};
+    user = {...user!, ...values};
     await _remember();
   }
 
@@ -123,4 +136,16 @@ bool employerNeedsRegistration(Map<String, dynamic>? user) {
     return '${user['hiring_as'] ?? ''}'.trim().isEmpty;
   }
   return '${user['company_name'] ?? ''}'.trim().isEmpty;
+}
+
+/// Whether a business that has signed up still owes its business or legal
+/// name. Not asked of an individual or a team member, nor when the server
+/// (an older one) does not say.
+bool employerNeedsNames(Map<String, dynamic>? user) {
+  if (user == null || !user.containsKey('legal_name')) return false;
+  if (employerNeedsRegistration(user) || user['hiring_as'] == 'individual') {
+    return false;
+  }
+  return companyNameProblem('${user['company_name'] ?? ''}') != null ||
+      legalNameProblem('${user['legal_name'] ?? ''}') != null;
 }

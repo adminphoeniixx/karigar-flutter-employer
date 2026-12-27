@@ -3,6 +3,7 @@ import 'localized_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/api/api_exception.dart';
 import '../core/theme.dart';
+import '../screens/profile/kyc_screen.dart';
 import '../screens/profile/plans_screen.dart';
 
 /// Asks before an unlock spends one of the plan's unlocks: it used to go
@@ -49,6 +50,10 @@ Future<void> showContactError(BuildContext context, Object error) async {
       context,
       MaterialPageRoute(builder: (_) => const PlansScreen(focusDatabase: true)),
     );
+    return;
+  }
+  if (error is ApiException && error.code == 'verification_required') {
+    await showVerificationNeeded(context, error.message);
     return;
   }
   ScaffoldMessenger.of(

@@ -172,4 +172,20 @@ void main() {
       isFalse,
     );
   });
+
+  testWidgets('pulling the Find list down asks for it again', (tester) async {
+    final server = fakeServer();
+    await tester.pumpWidget(
+      harness(service(server.handler), const WorkersScreen(initialTab: 0)),
+    );
+    await tester.pumpAndSettle();
+    expect(workerLists(server.requests), 1);
+
+    // 28 Dec 2026: the list never changed until the app was opened again.
+    await tester.fling(find.text('Find karigar'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(workerLists(server.requests), 2);
+    expect(find.text('Find karigar'), findsOneWidget);
+  });
 }

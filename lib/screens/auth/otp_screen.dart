@@ -1,14 +1,16 @@
 import 'package:employer_kariger_app/controllers/auth_controller.dart'
-    show employerNeedsRegistration;
+    show employerNeedsNames, employerNeedsRegistration;
 import 'dart:async';
 
 import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../../widgets/localized_text.dart';
+import '../../widgets/mobile_number_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:employer_kariger_app/core/app_scope.dart';
+import 'package:employer_kariger_app/screens/auth/business_names_screen.dart';
 import 'package:employer_kariger_app/screens/auth/registration_screen.dart';
 import 'package:employer_kariger_app/screens/dashboard/main_shell.dart';
 
@@ -135,6 +137,11 @@ class _OtpScreenState extends State<OtpScreen> {
     setState(() => loading = false);
     if (response == null) {
       _message(auth.error ?? 'Could not verify the OTP.');
+      // Ready for the next try, not one more tap on the same wrong code.
+      for (final controller in otpControllers) {
+        controller.clear();
+      }
+      _focusFirstOtpField();
       return;
     }
     final user = response['user'];
@@ -165,8 +172,11 @@ class _OtpScreenState extends State<OtpScreen> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            needsRegistration ? const RegistrationScreen() : const MainShell(),
+        builder: (_) => needsRegistration
+            ? const RegistrationScreen()
+            : employerNeedsNames(auth.user)
+            ? const BusinessNamesScreen()
+            : const MainShell(),
       ),
       (_) => false,
     );
@@ -378,7 +388,7 @@ class _PhoneForm extends StatelessWidget {
                   controller: controller,
                   autofocus: true,
                   keyboardType: TextInputType.phone,
-                  maxLength: 10,
+                  inputFormatters: const [MobileNumberFormatter()],
                   decoration: InputDecoration(
                     hintText: context.tr('Enter the 10 digit mobile'),
                     counterText: '',

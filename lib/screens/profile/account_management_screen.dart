@@ -2,6 +2,7 @@ import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:employer_kariger_app/core/api/api_exception.dart';
 import '../../widgets/localized_text.dart';
+import '../../widgets/mobile_number_formatter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:employer_kariger_app/core/app_scope.dart';
@@ -200,7 +201,7 @@ class _TeamMembersScreenState extends State<TeamMembersScreen> {
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                maxLength: 10,
+                inputFormatters: const [MobileNumberFormatter()],
                 decoration: InputDecoration(
                   labelText: context.tr('Mobile number'),
                 ),

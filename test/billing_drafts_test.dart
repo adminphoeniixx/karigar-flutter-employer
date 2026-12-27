@@ -408,6 +408,63 @@ void main() {
     expect(callback?['razorpay_signature'], 'sig_test');
   });
 
+  testWidgets('a plan refused until the business is verified leads to KYC', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('razorpay_flutter');
+    final opened = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      opened.add(call.method);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final api = service((request) async {
+      if (request.method == 'POST') {
+        return jsonResponse({
+          'message':
+              'Verify your business (PAN / GST) to open karigar numbers.',
+          'code': 'verification_required',
+        }, 422);
+      }
+      return jsonResponse({
+        'billing_email': 'accounts@example.com',
+        'plans': [
+          {
+            'id': 1,
+            'name': 'Basic',
+            'price': 499,
+            'purchasable': true,
+            'feature_list': ['5 job posts per month'],
+          },
+        ],
+      });
+    });
+    await tester.pumpWidget(harness(api, const PlansScreen()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Choose Basic'), 220);
+    await tester.tap(find.text('Choose Basic'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Business verification required'), findsOneWidget);
+    expect(find.text('Verify business'), findsOneWidget);
+    expect(opened, isNot(contains('open')));
+
+    // Later: the plan can be tried again.
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose Basic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Business verification required'), findsOneWidget);
+  });
+
   testWidgets('invoice displays legacy GST, SAC, supply and PDF action', (
     tester,
   ) async {

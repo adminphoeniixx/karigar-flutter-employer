@@ -8,9 +8,20 @@ import 'package:employer_kariger_app/core/data.dart';
 import 'package:employer_kariger_app/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(
+    () => PackageInfo.setMockInitialValues(
+      appName: 'Super Karigar Employer',
+      packageName: 'com.superkarigar.employerapp',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    ),
+  );
+
   test('dark theme selection is applied and persisted', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = AppThemeController();

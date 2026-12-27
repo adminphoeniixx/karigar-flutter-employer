@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,6 +24,10 @@ class BinaryResponse {
 const noConnectionMessage =
     'No internet connection. Check your internet and try again.';
 
+/// Said when the server does not answer in time. A stalled connection used to
+/// leave the screen loading for ever.
+const slowServerMessage = 'The server is taking too long. Please try again.';
+
 class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
@@ -32,9 +37,15 @@ class ApiClient {
       );
 
   static const _tokenKey = 'employer_auth_token';
+  static const _requestTimeout = Duration(seconds: 30);
+  // Photos and PDFs on a slow connection need longer.
+  static const _fileTimeout = Duration(seconds: 90);
   final http.Client _client;
   final String baseUrl;
   String? _token;
+
+  /// The app's language, sent so sign-in problems come back in it.
+  String Function()? language;
 
   Future<void> initialize() async {
     try {
@@ -95,8 +106,8 @@ class ApiClient {
       ..followRedirects = false;
     _logRequest('GET', uri);
     try {
-      final streamed = await _client.send(request);
-      final bytes = await streamed.stream.toBytes();
+      final streamed = await _client.send(request).timeout(_fileTimeout);
+      final bytes = await streamed.stream.toBytes().timeout(_fileTimeout);
       final response = http.Response.bytes(
         bytes,
         streamed.statusCode,
@@ -124,6 +135,9 @@ class ApiClient {
     } on http.ClientException catch (error) {
       _logNetworkError('GET', uri, error);
       throw const ApiException('The download could not be completed.');
+    } on TimeoutException catch (error) {
+      _logNetworkError('GET', uri, error);
+      throw const ApiException(slowServerMessage);
     }
   }
 
@@ -151,7 +165,9 @@ class ApiClient {
     );
     try {
       final stopwatch = Stopwatch()..start();
-      final response = await http.Response.fromStream(await request.send());
+      final response = await http.Response.fromStream(
+        await request.send().timeout(_fileTimeout),
+      ).timeout(_fileTimeout);
       stopwatch.stop();
       return _decode(response, elapsed: stopwatch.elapsed);
     } on SocketException catch (error) {
@@ -160,6 +176,9 @@ class ApiClient {
     } on http.ClientException catch (error) {
       _logNetworkError('POST', request.url, error);
       throw const ApiException(noConnectionMessage);
+    } on TimeoutException catch (error) {
+      _logNetworkError('POST', request.url, error);
+      throw const ApiException(slowServerMessage);
     }
   }
 
@@ -176,8 +195,8 @@ class ApiClient {
     try {
       final stopwatch = Stopwatch()..start();
       final response = await http.Response.fromStream(
-        await _client.send(request),
-      );
+        await _client.send(request).timeout(_requestTimeout),
+      ).timeout(_requestTimeout);
       stopwatch.stop();
       return _decode(response, elapsed: stopwatch.elapsed);
     } on SocketException catch (error) {
@@ -186,6 +205,9 @@ class ApiClient {
     } on http.ClientException catch (error) {
       _logNetworkError(method, request.url, error);
       throw const ApiException(noConnectionMessage);
+    } on TimeoutException catch (error) {
+      _logNetworkError(method, request.url, error);
+      throw const ApiException(slowServerMessage);
     }
   }
 
@@ -224,6 +246,7 @@ class ApiClient {
     HttpHeaders.acceptHeader: 'application/json',
     // Identifies this client for app-specific maintenance and update rules.
     'X-App': 'employer',
+    if (language != null) 'X-Locale': language!(),
     if (json) HttpHeaders.contentTypeHeader: 'application/json',
     if (_token != null) HttpHeaders.authorizationHeader: 'Bearer $_token',
   };

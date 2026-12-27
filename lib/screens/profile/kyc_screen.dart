@@ -15,6 +15,37 @@ import '../../core/app_scope.dart';
 import '../../core/gstin.dart';
 import '../../core/theme.dart';
 
+/// The server wants the business verified first (to post a job, or to open a
+/// karigar's number): says why, and leads to the documents.
+Future<void> showVerificationNeeded(
+  BuildContext context,
+  String message,
+) async {
+  final verify = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Business verification required'),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Later'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Verify business'),
+        ),
+      ],
+    ),
+  );
+  if (verify == true && context.mounted) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const KycScreen()),
+    );
+  }
+}
+
 class KycScreen extends StatefulWidget {
   const KycScreen({
     super.key,
@@ -700,7 +731,7 @@ class _KycScreenState extends State<KycScreen> {
                   Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
-                      'Choose your business type above to see the documents you need.',
+                      'Choose "Hiring as" above to see the documents you need.',
                       style: TextStyle(color: context.mutedText),
                     ),
                   ),

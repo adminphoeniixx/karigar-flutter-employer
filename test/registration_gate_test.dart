@@ -26,4 +26,42 @@ void main() {
   test('no user (offline start) never blocks the app', () {
     expect(employerNeedsRegistration(null), isFalse);
   });
+
+  group('business and legal name', () {
+    const named = {
+      'hiring_as': 'business',
+      'company_name': 'Jaipur Looms',
+      'legal_name': 'Jaipur Looms Pvt Ltd',
+    };
+
+    test('asked of a business that has none', () {
+      expect(employerNeedsNames(named), isFalse);
+      expect(employerNeedsNames({...named, 'legal_name': null}), isTrue);
+      // An email saved as the company name, as on one live account.
+      expect(
+        employerNeedsNames({...named, 'company_name': 'shop0189@gmail.com'}),
+        isTrue,
+      );
+    });
+
+    test('not asked of an individual, a team member or before sign-up', () {
+      expect(
+        employerNeedsNames({
+          'hiring_as': 'individual',
+          'company_name': null,
+          'legal_name': null,
+        }),
+        isFalse,
+      );
+      expect(
+        employerNeedsNames({'hiring_as': 'business', 'company_name': 'X Co'}),
+        isFalse,
+      );
+      expect(
+        employerNeedsNames({'hiring_as': null, 'legal_name': null}),
+        isFalse,
+      );
+      expect(employerNeedsNames(null), isFalse);
+    });
+  });
 }

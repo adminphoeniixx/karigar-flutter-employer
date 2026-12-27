@@ -175,6 +175,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
     await controller.search(filters);
   }
 
+  /// Pull down or Retry: karigars who joined since the list was loaded.
+  Future<void> _reload() async {
+    if (categories.length <= 1) await _loadCategories();
+    if (mounted) await _search();
+  }
+
   Future<void> _selectCategory(String value) async {
     if (category == value) return;
     setState(() => category = value);
@@ -425,100 +431,102 @@ class _WorkersScreenState extends State<WorkersScreen> {
                   ),
                 ),
                 Expanded(
-                  child: ListView(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                    children: [
-                      if (controller.loading && visible.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                      if (controller.error != null && visible.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            children: [
-                              Text(
-                                controller.error!,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              OutlinedButton(
-                                onPressed: () async {
-                                  if (categories.length <= 1) {
-                                    await _loadCategories();
-                                  }
-                                  if (mounted) await _search();
-                                },
-                                child: const Text('Retry'),
-                              ),
-                            ],
+                  child: RefreshIndicator(
+                    onRefresh: _reload,
+                    child: ListView(
+                      controller: _scrollController,
+                      // A short or empty list can be pulled down too.
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                      children: [
+                        if (controller.loading && visible.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Center(child: CircularProgressIndicator()),
                           ),
-                        ),
-                      // No count beside a load error: "0 karigar found" read
-                      // as if nobody matched.
-                      if (controller.error == null || visible.isNotEmpty)
-                        Text(
-                          controller.total == 1 ||
-                                  (controller.total == 0 && visible.length == 1)
-                              ? '1 karigar found'
-                              : '${_grouped(controller.total == 0 ? visible.length : controller.total)} karigars found',
-                          style: TextStyle(
-                            color: context.mutedText,
-                            fontSize: 11.5,
+                        if (controller.error != null && visible.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              children: [
+                                Text(
+                                  controller.error!,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                OutlinedButton(
+                                  onPressed: _reload,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      if (tab == 0 &&
-                          controller.originLabel != null &&
-                          visible.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            'Distances from your job: ${controller.originLabel}',
+                        // No count beside a load error: "0 karigar found" read
+                        // as if nobody matched.
+                        if (controller.error == null || visible.isNotEmpty)
+                          Text(
+                            controller.total == 1 ||
+                                    (controller.total == 0 &&
+                                        visible.length == 1)
+                                ? '1 karigar found'
+                                : '${_grouped(controller.total == 0 ? visible.length : controller.total)} karigars found',
                             style: TextStyle(
                               color: context.mutedText,
                               fontSize: 11.5,
                             ),
                           ),
-                        ),
-                      const SizedBox(height: 11),
-                      if (visible.isEmpty &&
-                          !controller.loading &&
-                          controller.error == null)
-                        const _EmptyWorkerResults(),
-                      ...visible.map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _WorkerResultCard(
-                            data: item,
-                            busy: unlocking == item.profileId,
-                            onUnlock: () => _unlock(item.profile),
-                            rejected: item.profile.rejected,
-                            rejecting: rejecting == item.profileId,
-                            onReject: () => _reject(item.profile),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => WorkerProfileScreen(
-                                  worker: item.worker,
-                                  profileId: item.profileId,
-                                  workerUserId: item.profile.userId,
-                                  phone: item.profile.phone,
-                                  contactUnlocked: item.profile.contactUnlocked,
-                                  canMessage: item.profile.contactUnlocked,
+                        if (tab == 0 &&
+                            controller.originLabel != null &&
+                            visible.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              'Distances from your job: ${controller.originLabel}',
+                              style: TextStyle(
+                                color: context.mutedText,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 11),
+                        if (visible.isEmpty &&
+                            !controller.loading &&
+                            controller.error == null)
+                          const _EmptyWorkerResults(),
+                        ...visible.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _WorkerResultCard(
+                              data: item,
+                              busy: unlocking == item.profileId,
+                              onUnlock: () => _unlock(item.profile),
+                              rejected: item.profile.rejected,
+                              rejecting: rejecting == item.profileId,
+                              onReject: () => _reject(item.profile),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => WorkerProfileScreen(
+                                    worker: item.worker,
+                                    profileId: item.profileId,
+                                    workerUserId: item.profile.userId,
+                                    phone: item.profile.phone,
+                                    contactUnlocked:
+                                        item.profile.contactUnlocked,
+                                    canMessage: item.profile.contactUnlocked,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      if (controller.loading && visible.isNotEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                    ],
+                        if (controller.loading && visible.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],

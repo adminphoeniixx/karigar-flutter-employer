@@ -7,7 +7,15 @@ import 'package:employer_kariger_app/screens/auth/otp_screen.dart';
 class OnboardingScreen extends StatelessWidget {
   const OnboardingScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => AnnotatedRegion(
+    // White time and battery on the red page, in the light theme too.
+    value: AppTheme.systemBars(
+      Brightness.dark,
+    ).copyWith(systemNavigationBarColor: AppColors.gradientEnd),
+    child: _page(),
+  );
+
+  Widget _page() => Scaffold(
     body: Container(
       width: double.infinity,
       decoration: const BoxDecoration(

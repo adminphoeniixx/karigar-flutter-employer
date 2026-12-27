@@ -14,6 +14,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:employer_kariger_app/core/app_scope.dart';
 import 'package:employer_kariger_app/core/theme.dart';
 import 'package:employer_kariger_app/widgets/common.dart';
+import 'package:employer_kariger_app/screens/profile/kyc_screen.dart';
 import 'package:employer_kariger_app/screens/profile/payment_success_screen.dart';
 
 class PlansScreen extends StatefulWidget {
@@ -195,6 +196,7 @@ class _PlansScreenState extends State<PlansScreen> {
     }
     final email = await _invoiceEmail();
     if (!mounted || email == null) return;
+    Object? refused;
     try {
       setState(() {
         checkingOut = true;
@@ -247,11 +249,7 @@ class _PlansScreenState extends State<PlansScreen> {
       });
     } catch (exception) {
       pendingSubscriptionId = null;
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(errorText(exception))));
-      }
+      refused = exception;
     } finally {
       if (mounted) {
         setState(() {
@@ -260,6 +258,14 @@ class _PlansScreenState extends State<PlansScreen> {
         });
       }
     }
+    if (refused == null || !mounted) return;
+    if (refused is ApiException && refused.code == 'verification_required') {
+      await showVerificationNeeded(context, refused.message);
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(errorText(refused))));
   }
 
   Future<void> _buyAiCallPack(Map<String, dynamic> pack) async {
@@ -1331,7 +1337,7 @@ class _PlanState extends State<_Plan> {
                 child: Text(
                   showAllFeatures
                       ? 'Show fewer features'
-                      : '+ ${featureLabels.length - 3} more features',
+                      : '+ ${featureLabels.length - 3} more ${featureLabels.length == 4 ? 'feature' : 'features'}',
                 ),
               ),
             ),

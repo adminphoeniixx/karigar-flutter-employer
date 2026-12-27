@@ -7,11 +7,13 @@ import 'dart:io';
 
 import 'controllers/account_data_reset.dart';
 import 'controllers/auth_controller.dart';
+import 'screens/auth/business_names_screen.dart';
 import 'screens/auth/registration_screen.dart';
 import 'controllers/employer_controllers.dart';
 import 'core/api/api_client.dart';
 import 'core/app_scope.dart';
 import 'core/app_language.dart';
+import 'core/app_version.dart';
 import 'core/theme.dart';
 import 'core/app_theme_controller.dart';
 import 'core/push/push_notifications.dart';
@@ -63,6 +65,7 @@ class _KarigarEmployerAppState extends State<KarigarEmployerApp> {
     workers = WorkersController(api);
     profile = ProfileController(api);
     language = AppLanguage();
+    client.language = () => language.locale.languageCode;
     theme = AppThemeController();
     accountDataReset = AccountDataReset(auth, [
       dashboard.clear,
@@ -122,9 +125,11 @@ class _KarigarEmployerAppState extends State<KarigarEmployerApp> {
       _quietly(widget.onInitialize?.call()),
       _quietly(api.maintenance()),
       _quietly(
-        api.appUpdate(
-          platform: Platform.isIOS ? 'ios' : 'android',
-          version: '1.0.0',
+        installedAppVersion().then(
+          (version) => api.appUpdate(
+            platform: Platform.isIOS ? 'ios' : 'android',
+            version: version,
+          ),
         ),
       ),
       _quietly(auth.restore(), timeout: const Duration(seconds: 12)),
@@ -147,7 +152,7 @@ class _KarigarEmployerAppState extends State<KarigarEmployerApp> {
       updateMessage =
           update['message']?.toString() ??
           'A newer version of Super Karigar is available.';
-      updateUrl = update['store_url']?.toString();
+      updateUrl = appStoreUrl(update['store_url']?.toString());
       updateVersion = update['latest_version']?.toString();
       forceUpdate = update['force_update'] == true;
     }
@@ -224,12 +229,16 @@ class _KarigarEmployerAppState extends State<KarigarEmployerApp> {
         // OutlinedButton is on screen (for example, Settings > Log out).
         // Apply a user-selected theme immediately instead.
         themeAnimationDuration: Duration.zero,
-        builder: (context, child) => MediaQuery.withClampedTextScaling(
-          // Use the app's designed type scale so system accessibility scaling
-          // cannot make individual labels or controls disproportionate.
-          minScaleFactor: 1.0,
-          maxScaleFactor: 1.0,
-          child: child!,
+        // The region is for the pages without an app bar.
+        builder: (context, child) => AnnotatedRegion(
+          value: AppTheme.systemBars(Theme.of(context).brightness),
+          child: MediaQuery.withClampedTextScaling(
+            // Use the app's designed type scale so system accessibility scaling
+            // cannot make individual labels or controls disproportionate.
+            minScaleFactor: 1.0,
+            maxScaleFactor: 1.0,
+            child: child!,
+          ),
         ),
         home: !ready
             ? const SplashScreen()
@@ -254,6 +263,8 @@ class _KarigarEmployerAppState extends State<KarigarEmployerApp> {
                 // open Home with an empty profile, and never asked again.
                 child: employerNeedsRegistration(auth.user)
                     ? const RegistrationScreen()
+                    : employerNeedsNames(auth.user)
+                    ? const BusinessNamesScreen()
                     : const MainShell(),
               )
             : _OptionalUpdatePrompt(

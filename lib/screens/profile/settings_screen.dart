@@ -4,6 +4,7 @@ import '../../widgets/localized_text.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:employer_kariger_app/core/app_scope.dart';
+import 'package:employer_kariger_app/core/app_version.dart';
 import 'package:employer_kariger_app/core/app_language.dart';
 import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:employer_kariger_app/core/api/api_exception.dart';
@@ -23,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final Future<String?> _version = installedAppVersion();
   bool darkTheme = false;
   bool applicantAlerts = true;
   bool messageAlerts = true;
@@ -319,12 +321,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  context.tr('Super Karigar Employer · v1.0.0'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 11.5,
+                FutureBuilder<String?>(
+                  future: _version,
+                  builder: (context, version) => Text(
+                    version.data == null
+                        ? context.tr('Super Karigar Employer')
+                        : '${context.tr('Super Karigar Employer')} · v${version.data}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 11.5,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 28),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 abstract final class AppColors {
@@ -27,6 +28,22 @@ abstract final class AppColors {
 }
 
 abstract final class AppTheme {
+  /// The phone's own bars in the page's colours. Left to Flutter they are
+  /// worked out from the app bar, and the time and battery came out white over
+  /// the cream sign-in page, whose bar is see-through.
+  static SystemUiOverlayStyle systemBars(Brightness page) {
+    final dark = page == Brightness.dark;
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      // iOS says it the other way round: how dark the bar itself is.
+      statusBarBrightness: page,
+      systemNavigationBarColor: dark ? const Color(0xFF201A16) : AppColors.card,
+      systemNavigationBarIconBrightness: icons,
+    );
+  }
+
   // Keep the visual hierarchy compact and predictable across every screen.
   // Individual screens may still opt into a larger style for a true hero title.
   static TextTheme _standardTextTheme(TextTheme base) => base.copyWith(
@@ -127,6 +144,7 @@ abstract final class AppTheme {
         centerTitle: false,
         backgroundColor: AppColors.card,
         foregroundColor: AppColors.foreground,
+        systemOverlayStyle: systemBars(Brightness.light),
         surfaceTintColor: Colors.transparent,
         titleTextStyle: text.titleMedium?.copyWith(
           fontSize: 18,
@@ -202,6 +220,7 @@ abstract final class AppTheme {
         centerTitle: false,
         backgroundColor: const Color(0xFF201A16),
         foregroundColor: const Color(0xFFF6EFE8),
+        systemOverlayStyle: systemBars(Brightness.dark),
         surfaceTintColor: Colors.transparent,
         titleTextStyle: text.titleMedium?.copyWith(
           fontSize: 18,

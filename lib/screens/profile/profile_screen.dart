@@ -169,22 +169,23 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                     ),
                     const SizedBox(height: 20),
-                    _ProfileSection(
-                      title: 'Usually hiring for',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children:
-                                (profile?.hiringCategories ?? const <String>[])
-                                    .map((value) => BrandChip(value))
-                                    .toList(),
-                          ),
-                        ],
+                    // Nothing picked yet: an empty box read as a fault.
+                    if (profile?.hiringCategories.isNotEmpty ?? false)
+                      _ProfileSection(
+                        title: 'Usually hiring for',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: profile!.hiringCategories
+                                  .map((value) => BrandChip(value))
+                                  .toList(),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                     const _ProfileSectionTitle('Business & hiring'),
                     _ProfileRow(
                       icon: LucideIcons.briefcaseBusiness,

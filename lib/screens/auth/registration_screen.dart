@@ -879,7 +879,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
     unawaited(MetaAnalytics.instance.registrationCompleted());
     _signupDone = true;
-    await AppScope.of(context).auth.signupFinished(hiringAs);
+    await AppScope.of(context).auth.signupFinished(
+      hiringAs,
+      company: companyController.text.trim(),
+      legal: legalNameController.text.trim(),
+    );
     if (!mounted) return;
     await _clearDraft();
     if (!mounted) return;
@@ -1275,8 +1279,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             SizedBox(
               height: 150,
               child: LocationMap(
-                initialLocation:
-                    selectedLocation ?? const LatLng(13.0827, 80.2707),
+                initialLocation: selectedLocation ?? LocationMap.india,
+                initialZoom: selectedLocation == null ? 4 : 13,
                 hasSelection: selectedLocation != null,
                 onLocationChanged: (point) =>
                     unawaited(_syncLocationFromMap(point)),

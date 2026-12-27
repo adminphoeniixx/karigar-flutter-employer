@@ -22,10 +22,15 @@ class AppStrings {
 
   static const _employerHi = <String, String>{
     // 27 Dec 2026: legal name, GST through DigiLocker.
-    'Legal name *':
-        'कानूनी नाम *',
-    'Same as business name':
-        'व्यवसाय के नाम जैसा ही',
+    'Your business name': 'आपके व्यवसाय का नाम',
+    'Karigars see the business name on your jobs. The legal name is checked with your GST certificate or PAN card.':
+        'कारीगर आपकी जॉब पर व्यवसाय का नाम देखते हैं। कानूनी नाम GST सर्टिफिकेट या PAN कार्ड से मिलाया जाता है।',
+    'Business / Company name *': 'व्यवसाय / कंपनी का नाम *',
+    'e.g. Sri Sai Constructions': 'जैसे श्री साई कंस्ट्रक्शन',
+    'Save and continue': 'सेव करके आगे बढ़ें',
+    'Saving…': 'सेव हो रहा है…',
+    'Legal name *': 'कानूनी नाम *',
+    'Same as business name': 'व्यवसाय के नाम जैसा ही',
     'As printed on your GST certificate or PAN card.':
         'जैसा GST सर्टिफिकेट या PAN कार्ड पर लिखा है।',
     'Verified through KYC. To change it, contact support.':
@@ -34,22 +39,20 @@ class AppStrings {
         'कानूनी नाम लिखें, जैसा GST सर्टिफिकेट या PAN कार्ड पर है।',
     'Enter the name of the business, not an email, phone number or link.':
         'व्यवसाय का नाम लिखें, ईमेल, फ़ोन नंबर या लिंक नहीं।',
-    'Enter the contact person name.':
-        'संपर्क व्यक्ति का नाम लिखें।',
-    'Verify GST with DigiLocker':
-        'DigiLocker से GST वेरिफ़ाई करें',
+    'Enter the contact person name.': 'संपर्क व्यक्ति का नाम लिखें।',
+    'Verify GST with DigiLocker': 'DigiLocker से GST वेरिफ़ाई करें',
     'GST verified with DigiLocker. No photo needed.':
         'DigiLocker से GST वेरिफ़ाई हो गया। फ़ोटो की ज़रूरत नहीं।',
     'Aadhaar verified with DigiLocker. No number or photo needed.':
         'DigiLocker से आधार वेरिफ़ाई हो गया। नंबर या फ़ोटो की ज़रूरत नहीं।',
     'DigiLocker verification was not completed. Try again, or upload a photo of your GST certificate.':
         'DigiLocker वेरिफ़िकेशन पूरा नहीं हुआ। फिर कोशिश करें, या GST सर्टिफिकेट की फ़ोटो अपलोड करें।',
-    'Invoice ready':
-        'इनवॉइस तैयार',
+    'Invoice ready': 'इनवॉइस तैयार',
     // 16 Dec 2026: bold and bullet points in the description and note.
     'Bold': 'बोल्ड',
     'Bullet points': 'बुलेट पॉइंट',
-    'Select text, then tap B for bold or the list for bullet points.': 'टेक्स्ट चुनें, फिर बोल्ड के लिए B या पॉइंट के लिए लिस्ट दबाएं।',
+    'Select text, then tap B for bold or the list for bullet points.':
+        'टेक्स्ट चुनें, फिर बोल्ड के लिए B या पॉइंट के लिए लिस्ट दबाएं।',
     'More details': 'और जानकारी',
     '{count} years': '{count} साल',
     // QA 7 Dec 2026: Karigar Database filters + shifts.
@@ -362,8 +365,10 @@ class AppStrings {
     'Step {current} of {total}': 'चरण {current} / {total}',
     'Shortlist again': 'फिर से शॉर्टलिस्ट करें',
     'Use another number': 'दूसरा नंबर इस्तेमाल करें',
-    'Choose your business type above to see the documents you need.':
-        'ज़रूरी दस्तावेज़ देखने के लिए ऊपर बिज़नेस का प्रकार चुनें।',
+    'Hiring as': 'किस तौर पर हायर कर रहे हैं',
+    'I am hiring as *': 'मैं किस तौर पर हायर कर रहा/रही हूँ *',
+    'Choose "Hiring as" above to see the documents you need.':
+        'ज़रूरी दस्तावेज़ देखने के लिए ऊपर चुनें कि आप किस तौर पर हायर कर रहे हैं।',
     'Verify & Finish': 'वेरिफ़ाई करें और पूरा करें',
     'Our team checks your proofs.': 'हमारी टीम आपके प्रमाण जांचती है।',
     'A GST number or the business PAN is enough.':
@@ -675,6 +680,7 @@ class AppStrings {
     'Call me directly': 'मुझे सीधे कॉल करें',
     'Both': 'दोनों',
     'Contact person': 'संपर्क व्यक्ति',
+    'Contact person *': 'संपर्क व्यक्ति *',
     'Fill from my business profile': 'मेरी बिज़नेस प्रोफ़ाइल से भरें',
     'The company or office address: it can be different from where the work is. These contact details show on the job post.':
         'कंपनी या ऑफ़िस का पता: यह काम की जगह से अलग हो सकता है। ये संपर्क जानकारी जॉब पोस्ट पर दिखेगी।',
@@ -808,6 +814,10 @@ class AppStrings {
     'Open job': 'जॉब खोलें',
     'Database': 'डेटाबेस',
     'City': 'शहर',
+    'Address / landmark': 'पता / लैंडमार्क',
+    'Shop no., street, area or nearby landmark':
+        'दुकान नंबर, गली, इलाका या पास का लैंडमार्क',
+    'About the business': 'बिज़नेस के बारे में',
     'Job': 'जॉब',
     'KYC Verification': 'KYC सत्यापन',
     'Mobile number': 'मोबाइल नंबर',
@@ -821,10 +831,15 @@ class AppStrings {
   // so changing language never makes an action harder to understand.
   static const _hinglish = <String, String>{
     // 27 Dec 2026: legal name, GST through DigiLocker.
-    'Legal name *':
-        'Legal naam *',
-    'Same as business name':
-        'Business ke naam jaisa hi',
+    'Your business name': 'Aapke business ka naam',
+    'Karigars see the business name on your jobs. The legal name is checked with your GST certificate or PAN card.':
+        'Karigar aapki job par business ka naam dekhte hain. Legal name GST certificate ya PAN card se milaya jata hai.',
+    'Business / Company name *': 'Business / Company ka naam *',
+    'e.g. Sri Sai Constructions': 'Jaise Sri Sai Constructions',
+    'Save and continue': 'Save karke aage badhein',
+    'Saving…': 'Save ho raha hai…',
+    'Legal name *': 'Legal naam *',
+    'Same as business name': 'Business ke naam jaisa hi',
     'As printed on your GST certificate or PAN card.':
         'Jaisa GST certificate ya PAN card par likha hai.',
     'Verified through KYC. To change it, contact support.':
@@ -833,22 +848,20 @@ class AppStrings {
         'Legal naam likhein, jaisa GST certificate ya PAN card par hai.',
     'Enter the name of the business, not an email, phone number or link.':
         'Business ka naam likhein, email, phone number ya link nahi.',
-    'Enter the contact person name.':
-        'Contact person ka naam likhein.',
-    'Verify GST with DigiLocker':
-        'DigiLocker se GST verify karein',
+    'Enter the contact person name.': 'Contact person ka naam likhein.',
+    'Verify GST with DigiLocker': 'DigiLocker se GST verify karein',
     'GST verified with DigiLocker. No photo needed.':
         'DigiLocker se GST verify ho gaya. Photo ki zaroorat nahi.',
     'Aadhaar verified with DigiLocker. No number or photo needed.':
         'DigiLocker se Aadhaar verify ho gaya. Number ya photo ki zaroorat nahi.',
     'DigiLocker verification was not completed. Try again, or upload a photo of your GST certificate.':
         'DigiLocker verification poora nahi hua. Dobara try karein, ya GST certificate ki photo upload karein.',
-    'Invoice ready':
-        'Invoice ready',
+    'Invoice ready': 'Invoice ready',
     // 16 Dec 2026: bold and bullet points in the description and note.
     'Bold': 'Bold',
     'Bullet points': 'Bullet points',
-    'Select text, then tap B for bold or the list for bullet points.': 'Text chunein, phir bold ke liye B ya points ke liye list dabayein.',
+    'Select text, then tap B for bold or the list for bullet points.':
+        'Text chunein, phir bold ke liye B ya points ke liye list dabayein.',
     'More details': 'Aur jaankari',
     '{count} years': '{count} saal',
     // QA 7 Dec 2026: Karigar Database filters + shifts.
@@ -1028,6 +1041,8 @@ class AppStrings {
     'Buy credits': 'Credits kharidein',
     'View plans': 'Plans dekhein',
     'Renew': 'Renew karein',
+    'The server is taking too long. Please try again.':
+        'Server bahut der le raha hai. Dobara koshish karein.',
     'No internet connection. Check your internet and try again.':
         'Internet nahi hai. Internet check karke dobara koshish karein.',
     'Post a job — reach karigars near you instantly':
@@ -1186,6 +1201,10 @@ class AppStrings {
     'File size must not exceed 5 MB.': 'File 5 MB se badi na ho.',
     'Select business type and complete business details.':
         'Business type chunein aur details poori karein.',
+    'Hiring as': 'Kis taur par hire kar rahe hain',
+    'I am hiring as *': 'Main kis taur par hire kar raha/rahi hoon *',
+    'Choose "Hiring as" above to see the documents you need.':
+        'Zaroori documents dekhne ke liye upar chunein ki aap kis taur par hire kar rahe hain.',
     'Choose the proof you are sending for residence proof.':
         'Address proof ke liye kaun sa document bhej rahe hain, chunein.',
     'Your business is verified. You can post jobs now.':
@@ -1370,6 +1389,7 @@ class AppStrings {
     'Call me directly': 'Mujhe seedha call karein',
     'Both': 'Dono',
     'Contact person': 'Contact person',
+    'Contact person *': 'Contact person *',
     'Fill from my business profile': 'Meri business profile se bharein',
     'The company or office address: it can be different from where the work is. These contact details show on the job post.':
         'Company ya office ka address: ye kaam ki jagah se alag ho sakta hai. Ye contact details job post par dikhengi.',
@@ -1509,6 +1529,10 @@ class AppStrings {
     'Rejected': 'Rejected',
     'Applicants': 'Applicants',
     'City': 'Shehar',
+    'Address / landmark': 'Address / landmark',
+    'Shop no., street, area or nearby landmark':
+        'Dukaan number, gali, area ya paas ka landmark',
+    'About the business': 'Business ke baare mein',
     'Job': 'Job',
     'KYC Verification': 'KYC verification',
     'Mobile number': 'Mobile number',
@@ -1543,7 +1567,7 @@ class AppStrings {
         'AI कॉल पर जुड़े और खर्च हुए क्रेडिट',
     'You will need an OTP to log in again.':
         'दोबारा लॉगिन करने के लिए OTP लगेगा।',
-    'Super Karigar Employer · v1.0.0': 'सुपर कारीगर एम्प्लॉयर · v1.0.0',
+    'Super Karigar Employer': 'सुपर कारीगर एम्प्लॉयर',
     'Home': 'होम',
     'Post': 'पोस्ट करें',
     'Karigars': 'कारीगर',
@@ -1558,6 +1582,8 @@ class AppStrings {
     'Hiring today?': 'आज भर्ती करनी है?',
     'Post a job — reach karigars near you instantly':
         'जॉब पोस्ट करें — पास के कारीगरों तक तुरंत पहुंचें',
+    'The server is taking too long. Please try again.':
+        'सर्वर बहुत देर ले रहा है। दोबारा कोशिश करें।',
     'No internet connection. Check your internet and try again.':
         'इंटरनेट कनेक्शन नहीं है। इंटरनेट जांचें और फिर कोशिश करें।',
     'Post your job and reach thousands of work-ready karigars near you. Talk to them directly — no middlemen.':

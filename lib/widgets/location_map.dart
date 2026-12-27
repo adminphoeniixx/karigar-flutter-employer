@@ -11,12 +11,16 @@ import '../core/theme.dart';
 class LocationMap extends StatefulWidget {
   const LocationMap({
     super.key,
-    this.initialLocation = const LatLng(13.0827, 80.2707),
+    required this.initialLocation,
     this.onLocationChanged,
     this.initialZoom = 13,
     this.hasSelection = true,
     this.showHint = true,
   });
+
+  /// The middle of the country: where the map starts (zoomed out, with
+  /// [hasSelection] false) when there is no pin yet.
+  static const india = LatLng(22.5937, 78.9629);
 
   final LatLng initialLocation;
   final double initialZoom;

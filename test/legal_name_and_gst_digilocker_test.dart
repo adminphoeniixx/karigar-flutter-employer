@@ -130,6 +130,7 @@ void main() {
                 'name': 'Anil',
                 'hiring_as': individual ? 'individual' : 'business',
                 'company_name': individual ? null : 'Sri Sai',
+                'address': 'Shop 4, Main Road',
               },
             });
           }),
@@ -146,6 +147,9 @@ void main() {
       // A business is stopped; a household has nothing to name and saves.
       expect(sent == null, !individual);
       expect(sent?.containsKey('legal_name') ?? false, isFalse);
+      // The address is shown, and goes back as it was.
+      expect(find.text('Shop 4, Main Road'), findsOneWidget);
+      if (individual) expect(sent?['address'], 'Shop 4, Main Road');
       await tester.pumpAndSettle();
     });
   }

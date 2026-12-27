@@ -81,10 +81,10 @@ class EmployerApiService {
 
   Future<Json> maintenance() =>
       client.get(ApiConstants.appMaintenance, query: {'app': 'employer'});
-  Future<Json> appUpdate({required String platform, required String version}) =>
+  Future<Json> appUpdate({required String platform, String? version}) =>
       client.get(
         ApiConstants.appUpdate,
-        query: {'app': 'employer', 'platform': platform, 'version': version},
+        query: {'app': 'employer', 'platform': platform, 'version': ?version},
       );
   Future<Json> legal() => client.get(ApiConstants.legal);
   Future<Json> legalDocument(String key) =>

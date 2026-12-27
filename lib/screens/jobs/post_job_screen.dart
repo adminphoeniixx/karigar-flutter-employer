@@ -9,6 +9,7 @@ import '../profile/kyc_screen.dart';
 import 'ai_credits_screen.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../../widgets/localized_text.dart';
+import '../../widgets/mobile_number_formatter.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
@@ -457,8 +458,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             SizedBox(
               height: 220,
               child: LocationMap(
-                initialLocation:
-                    selectedLocation ?? const LatLng(22.5937, 78.9629),
+                initialLocation: selectedLocation ?? LocationMap.india,
                 initialZoom: selectedLocation == null ? 4 : 14,
                 hasSelection: selectedLocation != null,
                 showHint: false,
@@ -2527,7 +2527,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 hint: '98765 43210',
                 controller: contactPhoneController,
                 number: true,
-                maxLength: 10,
+                formatters: const [MobileNumberFormatter()],
                 errorText: _fieldErrors['phone'],
                 onChanged: (_) => _clearError('phone'),
               ),
@@ -4323,29 +4323,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         );
         if (recharge == true && mounted) await _rechargeAndRefresh();
       } else if (exception.code == 'verification_required') {
-        final action = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Business verification required'),
-            content: Text(exception.message),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Later'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Verify business'),
-              ),
-            ],
-          ),
-        );
-        if (action == true && mounted) {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const KycScreen()),
-          );
-        }
+        await showVerificationNeeded(context, exception.message);
       } else {
         final errors = exception.errors?.values
             .expand((value) => value is List ? value : [value])
@@ -5668,6 +5646,7 @@ class _Input extends StatelessWidget {
     keyboardType: number ? TextInputType.number : TextInputType.text,
     inputFormatters: number
         ? [
+            ...?formatters,
             FilteringTextInputFormatter.digitsOnly,
             if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
           ]

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:employer_kariger_app/core/business_name.dart';
 import 'package:employer_kariger_app/core/gstin.dart';
@@ -46,7 +47,17 @@ class _GstinFormatter extends TextInputFormatter {
 }
 
 class _ProfileEditScreenState extends State<ProfileEditScreen> {
-  LatLng _siteLocation = const LatLng(13.0827, 80.2707);
+  /// The shop's pin, null until there is a real one. The map's own starting
+  /// point used to stand in for it: Save stored Chennai for any shop without
+  /// a pin, and its jobs looked far away to every karigar nearby.
+  LatLng? _siteLocation;
+
+  /// Another town was picked, so the saved pin is no longer the shop's.
+  bool _townChanged = false;
+
+  /// Goes up with every search for a pin and every tap on the map, so a slow
+  /// answer never moves a pin set after it was asked for.
+  int _pinTurn = 0;
   final emailController = TextEditingController();
   final gstinController = TextEditingController();
   final gstinFocusNode = FocusNode();
@@ -63,6 +74,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final phoneController = TextEditingController();
   final industryController = TextEditingController();
   final aboutController = TextEditingController();
+  final addressController = TextEditingController();
   final stateController = TextEditingController();
   final cityController = TextEditingController();
   bool loading = true;
@@ -105,6 +117,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       phoneController.text = profile.phone ?? '';
       industryController.text = profile.industry ?? '';
       aboutController.text = profile.about ?? '';
+      addressController.text = profile.address ?? '';
       stateController.text = profile.state ?? '';
       cityController.text = profile.city ?? '';
       selectedHiringCategories
@@ -112,6 +125,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         ..addAll(profile.hiringCategories);
       if (profile.latitude != null && profile.longitude != null) {
         _siteLocation = LatLng(profile.latitude!, profile.longitude!);
+      } else if (cityController.text.isNotEmpty) {
+        unawaited(_pinFromEnteredLocation());
       }
     }
     try {
@@ -158,7 +173,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }) async {
     setState(() {
       stateController.text = selectedState;
-      if (!keepCity) cityController.clear();
+      if (!keepCity) {
+        cityController.clear();
+        _siteLocation = null;
+        _townChanged = true;
+      }
       cities = const [];
     });
     try {
@@ -193,29 +212,39 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       stateName: stateController.text,
     );
     if (picked != null && mounted) {
-      setState(() => cityController.text = picked);
+      setState(() {
+        cityController.text = picked;
+        _siteLocation = null;
+        _townChanged = true;
+      });
       _pinFromEnteredLocation();
     }
   }
 
   Future<void> _pinFromEnteredLocation() async {
-    final query = [
+    final town = [
       cityController.text.trim(),
       stateController.text.trim(),
       'India',
     ].where((part) => part.isNotEmpty).join(', ');
-    if (query.isEmpty) return;
-    try {
-      final places = await locationFromAddress(query);
-      if (!mounted || places.isEmpty) return;
-      setState(
-        () => _siteLocation = LatLng(
-          places.first.latitude,
-          places.first.longitude,
-        ),
-      );
-    } catch (_) {
-      // The location can still be chosen directly on the map.
+    final address = addressController.text.trim();
+    final turn = ++_pinTurn;
+    // A shop number the map does not know: the town is still a good start.
+    for (final query in [if (address.isNotEmpty) '$address, $town', town]) {
+      try {
+        final places = await locationFromAddress(query);
+        if (!mounted || turn != _pinTurn) return;
+        if (places.isEmpty) continue;
+        setState(
+          () => _siteLocation = LatLng(
+            places.first.latitude,
+            places.first.longitude,
+          ),
+        );
+        return;
+      } catch (_) {
+        // The location can still be chosen directly on the map.
+      }
     }
   }
 
@@ -283,10 +312,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       'industry': industryController.text.trim(),
       'hiring_categories': selectedHiringCategories.toList(),
       'about': aboutController.text.trim(),
+      'address': addressController.text.trim(),
       'state': stateController.text.trim(),
       'city': cityController.text.trim(),
-      'latitude': _siteLocation.latitude,
-      'longitude': _siteLocation.longitude,
+      if (_siteLocation != null || _townChanged) ...{
+        'latitude': _siteLocation?.latitude,
+        'longitude': _siteLocation?.longitude,
+      },
     });
     if (!mounted) return;
     setState(() => saving = false);
@@ -380,6 +412,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       phoneController,
       industryController,
       aboutController,
+      addressController,
       stateController,
       cityController,
     ]) {
@@ -470,7 +503,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 const SizedBox(height: 20),
                 if (!individual) ...[
                   LabeledField(
-                    'Business name',
+                    'Business / Company name *',
                     hint: 'Sri Sai Constructions',
                     controller: companyController,
                     errorText: companyError,
@@ -491,7 +524,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   ),
                 ],
                 LabeledField(
-                  'Contact person',
+                  'Contact person *',
                   hint: 'Anil Sharma',
                   controller: nameController,
                 ),
@@ -558,6 +591,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   controller: aboutController,
                 ),
                 const SectionTitle('Location'),
+                LabeledField(
+                  'Address / landmark',
+                  hint: 'Shop no., street, area or nearby landmark',
+                  controller: addressController,
+                ),
                 Row(
                   children: [
                     Expanded(
@@ -595,9 +633,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 SizedBox(
                   height: 280,
                   child: LocationMap(
-                    initialLocation: _siteLocation,
-                    onLocationChanged: (point) =>
-                        setState(() => _siteLocation = point),
+                    initialLocation: _siteLocation ?? LocationMap.india,
+                    initialZoom: _siteLocation == null ? 4 : 13,
+                    hasSelection: _siteLocation != null,
+                    onLocationChanged: (point) => setState(() {
+                      _pinTurn++;
+                      _siteLocation = point;
+                    }),
                   ),
                 ),
                 const SizedBox(height: 6),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:employer_kariger_app/screens/profile/kyc_screen.dart';
 import 'package:employer_kariger_app/screens/profile/plans_screen.dart';
+import 'package:employer_kariger_app/widgets/contact_actions.dart';
 import 'package:employer_kariger_app/screens/dashboard/notifications_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:employer_kariger_app/core/api/api_exception.dart';
@@ -403,5 +405,38 @@ void main() {
     expect(find.text('9876543210'), findsOneWidget);
     expect(find.text('Database · 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a number refused until the business is verified leads there', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      harness(
+        service((_) async => jsonResponse({})),
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showContactError(
+              context,
+              const ApiException(
+                'Verify your business (PAN / GST) to open karigar numbers.',
+                code: 'verification_required',
+              ),
+            ),
+            child: const Text('Unlock'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Verify your business (PAN / GST) to open karigar numbers.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Verify business'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(KycScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }
