@@ -513,6 +513,8 @@ class AppStrings {
     'House, street, area, city': 'मकान, गली, इलाका, शहर',
     'Type Aadhaar number': 'आधार नंबर लिखें',
     'Replace': 'बदलें',
+    'Verify your Aadhaar with DigiLocker and our team has less to check.':
+        'DigiLocker से आधार वेरिफ़ाई कीजिए, हमारी टीम को कम जाँच करनी पड़ेगी।',
     'Verify with DigiLocker': 'DigiLocker से वेरिफ़ाई करें',
     'Name': 'नाम',
     'Role': 'भूमिका',
@@ -1216,6 +1218,8 @@ class AppStrings {
     'House, street, area, city': 'Makaan, gali, area, shehar',
     'Type Aadhaar number': 'Aadhaar number likhein',
     'Replace': 'Badlein',
+    'Verify your Aadhaar with DigiLocker and our team has less to check.':
+        'DigiLocker se Aadhaar verify kijiye, hamari team ko kam check karna padega.',
     'Verify with DigiLocker': 'DigiLocker se verify karein',
     'Name': 'Naam',
     'Role': 'Role',

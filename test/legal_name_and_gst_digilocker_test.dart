@@ -20,6 +20,7 @@ Future<http.Response> Function(http.Request) kycApi({
   required List<String> documents,
   Map<String, dynamic> gst = const {},
   Map<String, dynamic> aadhaar = const {},
+  Map<String, dynamic>? kyc,
 }) => (request) async {
   if (request.url.path.endsWith('/reference')) {
     return jsonResponse({
@@ -40,7 +41,7 @@ Future<http.Response> Function(http.Request) kycApi({
       'legal_name': 'Rare Threads LLP',
       'registered_address': 'Noida',
     },
-    'kyc': null,
+    'kyc': kyc,
     'digilocker': aadhaar,
     'digilocker_gst': gst,
   });
@@ -239,6 +240,34 @@ void main() {
       expect(find.textContaining('Request failed (400)'), findsOneWidget);
     },
   );
+
+  for (final (status, missing, offered) in [
+    ('pending', false, true),
+    ('pending', true, false),
+    ('verified', false, false),
+  ]) {
+    testWidgets('DigiLocker on a $status KYC, Aadhaar missing: $missing', (
+      tester,
+    ) async {
+      await openKyc(
+        tester,
+        kycApi(
+          documents: ['aadhaar'],
+          aadhaar: {'available': true, 'verified': false},
+          kyc: {
+            'status': status,
+            'documents': [
+              {'type': 'aadhaar', 'label': 'Aadhaar', 'missing': missing},
+            ],
+          },
+        ),
+      );
+      expect(
+        find.text('Verify with DigiLocker'),
+        offered ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   test('an invoice notification opens the order history', () async {
     final api = service((_) async => jsonResponse({}));

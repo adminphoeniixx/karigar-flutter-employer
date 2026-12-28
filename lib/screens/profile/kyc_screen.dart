@@ -493,6 +493,8 @@ class _KycScreenState extends State<KycScreen> {
             : '${status['message'] ?? 'Complete verification in DigiLocker, then check again.'}';
       });
       if (passed) _message('Aadhaar verified with DigiLocker.');
+      // A waiting KYC may be approved by it: show where it stands now.
+      if (passed && _submitted) await _load();
     },
   );
 
@@ -662,9 +664,10 @@ class _KycScreenState extends State<KycScreen> {
                   subtitle: Text(_statusLine),
                 ),
               ),
-              if (_submitted)
-                ..._submittedDetails()
-              else ...[
+              if (_submitted) ...[
+                ..._submittedDetails(),
+                if (_canSpeedUp) ..._speedUp(),
+              ] else ...[
                 const SizedBox(height: 16),
                 Text(
                   _individual ? 'Your details' : 'Business details',
@@ -834,6 +837,31 @@ class _KycScreenState extends State<KycScreen> {
             ],
           ),
   );
+
+  /// Waiting with a typed Aadhaar: DigiLocker still settles that one at once,
+  /// as on the website.
+  bool get _canSpeedUp =>
+      kyc['status'] == 'pending' &&
+      digilocker['available'] == true &&
+      !_aadhaarVerified &&
+      (kyc['documents'] as List? ?? const []).whereType<Map>().any(
+        (item) => item['type'] == 'aadhaar' && item['missing'] != true,
+      );
+
+  List<Widget> _speedUp() => [
+    const SizedBox(height: 16),
+    Text(
+      digilockerMessage ??
+          'Verify your Aadhaar with DigiLocker and our team has less to check.',
+      style: TextStyle(color: context.mutedText),
+    ),
+    const SizedBox(height: 8),
+    FilledButton.icon(
+      onPressed: digilockerBusy ? null : _verifyDigiLocker,
+      icon: const Icon(LucideIcons.shieldCheck),
+      label: const Text('Verify with DigiLocker'),
+    ),
+  ];
 
   /// Verified or under review: sending the form again would put a verified
   /// business back into review, so show what was sent instead of a form.
