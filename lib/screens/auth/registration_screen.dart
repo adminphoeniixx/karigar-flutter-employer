@@ -9,6 +9,7 @@ import 'package:employer_kariger_app/core/analytics/meta_analytics.dart';
 import 'package:employer_kariger_app/core/app_strings.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
+import '../../constants/api_constants.dart';
 import '../../widgets/localized_text.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -175,10 +176,51 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     await prefs.remove(_draftKey);
   }
 
+  /// Signed up on the website, only the documents are left: the answers saved
+  /// there, on the last step.
+  Future<String?> _savedAnswers() async {
+    if (!mounted) return null;
+    final scope = AppScope.of(context);
+    if ('${scope.auth.user?['hiring_as'] ?? ''}'.isEmpty) return null;
+    try {
+      final data = _map(
+        (await scope.api.client.get(ApiConstants.profile))['data'],
+      );
+      return jsonEncode({
+        'step': 4,
+        for (final key in const [
+          'name',
+          'hiring_as',
+          'legal_name',
+          'company_size',
+          'industry',
+          'industry_other',
+          'hiring_frequency',
+          'state',
+          'city',
+          'area',
+          'address',
+          'gstin',
+        ])
+          key: data[key],
+        'company': data['company_name'],
+        'lat': data['latitude'],
+        'lng': data['longitude'],
+        'trades': data['hiring_categories'],
+        'pan': data['pan_number'],
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Map<String, dynamic> _map(Object? value) =>
+      value is Map ? Map<String, dynamic>.from(value) : const {};
+
   Future<void> _restoreDraft() async {
     final key = _draftKey;
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(key);
+    final raw = prefs.getString(key) ?? await _savedAnswers();
     if (raw == null || !mounted) return;
     final Map<String, dynamic> draft;
     try {
@@ -591,7 +633,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       setState(() => step++);
       unawaited(_saveDraft());
     } else {
-      _saveAndFinish(finish: true);
+      _finish();
     }
   }
 
@@ -727,91 +769,91 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return null;
   }
 
-  Future<void> _saveAndFinish({
-    required bool finish,
-    bool openKyc = false,
-  }) async {
+  void _stopFinishing() => setState(() {
+    loading = false;
+    finishingVerification = false;
+  });
+
+  /// Sign-up ends with the documents (28 Dec 2026, no more "Skip for now"):
+  /// a business's, or a household's proofs. Nothing is saved on the server
+  /// until they are sent, so leaving here brings sign-up back.
+  Future<void> _finish() async {
     if (loading) return;
-    if (finish) {
+    final missing = _missingFinishFields();
+    if (missing.isNotEmpty) {
+      setState(() => step = missing.first.step);
+      _showSetupErrors(missing.map((item) => item.message).toList());
+      return;
+    }
+    setState(() {
+      loading = true;
+      finishingVerification = true;
+    });
+    final household = hiringAs == 'individual';
+    var sent = await _proofsSent();
+    if (!mounted) return;
+    if (sent == false) {
       final gstError = _gstinProblem();
       final panProblem = _panProblem();
+      setState(() {
+        gstinError = gstError;
+        panError = panProblem;
+      });
       if (gstError != null || panProblem != null) {
-        setState(() {
-          gstinError = gstError;
-          panError = panProblem;
-          step = 4;
-        });
+        _stopFinishing();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           (gstError != null ? gstinFocusNode : panFocusNode).requestFocus();
         });
         return;
       }
-      if (gstinError != null || panError != null) {
-        setState(() {
-          gstinError = null;
-          panError = null;
-        });
-      }
-      final missing = _missingFinishFields();
-      if (missing.isNotEmpty) {
-        setState(() => step = missing.first.step);
-        _showSetupErrors(missing.map((item) => item.message).toList());
-        return;
-      }
-    }
-    // Someone hiring for their own home verifies with a personal and a
-    // residence proof: "Verify & Finish" used to finish without either.
-    // "Skip for now" still finishes without them. Nothing is saved on the
-    // server until then, so leaving here brings sign-up back.
-    final needsProofs = finish && hiringAs == 'individual';
-    setState(() {
-      loading = true;
-      finishingVerification = finish;
-    });
-    if (needsProofs) {
-      var sent = await _proofsSent();
+      await _saveDraft();
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => KycScreen(
+            businessType: household ? 'individual' : null,
+            initialName: household
+                ? nameController.text.trim()
+                : legalNameController.text.trim(),
+            initialAddress:
+                [addressController.text, areaController.text, ?city, ?state]
+                    .map((part) => part.trim())
+                    .where((part) => part.isNotEmpty)
+                    .join(', '),
+            initialNumbers: household
+                ? const {}
+                : {
+                    'gst': _normalizedTaxId(gstinController.text),
+                    'pan': _normalizedTaxId(panController.text),
+                  },
+          ),
+        ),
+      );
+      if (!mounted) return;
+      sent = await _proofsSent();
       if (!mounted) return;
       if (sent == false) {
-        await _saveDraft();
-        if (!mounted) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => KycScreen(
-              businessType: 'individual',
-              initialName: nameController.text.trim(),
-              initialAddress:
-                  [addressController.text, areaController.text, ?city, ?state]
-                      .map((part) => part.trim())
-                      .where((part) => part.isNotEmpty)
-                      .join(', '),
-            ),
-          ),
-        );
-        if (!mounted) return;
-        sent = await _proofsSent();
-        if (!mounted) return;
-        if (sent == false) {
-          setState(() => step = 4);
-          _showSetupErrors(const [
-            'Add your personal proof and residence proof to Verify & Finish, or tap Skip for now.',
-          ]);
-        }
-      }
-      if (sent != true) {
-        setState(() {
-          loading = false;
-          finishingVerification = false;
-        });
-        return;
+        _showSetupErrors(const ['Send your documents to finish signing up.']);
       }
     }
+    if (sent != true) {
+      _stopFinishing();
+      return;
+    }
+    final pan = _normalizedTaxId(panController.text);
+    // The documents set the legal name and the GST number on the server; what
+    // was typed here before them could differ and would be refused.
+    final sendPan =
+        !household &&
+        _panShape.hasMatch(pan) &&
+        (_kycGstin.length != 15 || _kycGstin.substring(2, 12) == pan);
     final success = await AppScope.of(context).profile.save({
       'name': nameController.text.trim(),
       'company_name': hiringAs == 'individual'
           ? null
           : companyController.text.trim(),
-      if (hiringAs != 'individual')
+      if (!household && !_kycSent)
         'legal_name': legalNameController.text.trim(),
       'hiring_as': hiringAs,
       'industry': industry,
@@ -826,17 +868,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'city': city,
       if (selectedLocation != null) 'latitude': selectedLocation!.latitude,
       if (selectedLocation != null) 'longitude': selectedLocation!.longitude,
-      if (finish) 'finish': true,
       'area': areaController.text.trim(),
       'address': addressController.text.trim(),
-      if (finish && gstinController.text.trim().isNotEmpty)
-        'gstin': _normalizedTaxId(gstinController.text),
-      // The PAN field was shown but never sent, so a PAN-only business
-      // could not finish.
-      if (finish &&
-          hiringAs != 'individual' &&
-          panController.text.trim().isNotEmpty)
-        'pan_number': _normalizedTaxId(panController.text),
+      if (sendPan) 'pan_number': pan,
     });
     if (!mounted) return;
     setState(() {
@@ -887,12 +921,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (!mounted) return;
     await _clearDraft();
     if (!mounted) return;
-    if (openKyc && !needsProofs) {
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const KycScreen()));
-    }
-    if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const MainShell()),
@@ -900,12 +928,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  /// Whether the proofs are with us (under review or approved); also true
-  /// while verification is switched off. Null when it could not be checked.
+  /// From the last [_proofsSent]: documents are with us, and the GST number
+  /// they gave.
+  bool _kycSent = false;
+  String _kycGstin = '';
+
+  /// Whether the documents are with us (under review or approved); also true
+  /// when the server asks for none (verification switched off). Null when it could not be checked.
   Future<bool?> _proofsSent() async {
     try {
       final response = await AppScope.of(context).api.kyc();
       final kyc = response['kyc'];
+      _kycSent = kyc is Map;
+      _kycGstin = _normalizedTaxId('${response['gstin'] ?? ''}');
+      if (response['kyc_needed'] == false) return true;
       return kyc is Map &&
           const {'pending', 'verified'}.contains('${kyc['status']}');
     } on ApiException catch (error) {
@@ -1367,9 +1403,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         if (hiringAs == 'individual') {
           return _section(
             title: 'Verify your identity',
-            titleTrailing: const _OptionalPill(),
             subtitle:
-                'Add personal and residence proof to build trust with karigars. You can also do this later.',
+                'Add your personal and residence proof. The app opens as soon as you send them.',
             children: [
               _VerificationOption(
                 icon: LucideIcons.idCard,
@@ -1384,9 +1419,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
-                onPressed: loading
-                    ? null
-                    : () => _saveAndFinish(finish: true, openKyc: true),
+                onPressed: loading ? null : _finish,
                 icon: const Icon(LucideIcons.upload, size: 17),
                 label: const Text('Add proofs now'),
               ),
@@ -1401,27 +1434,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         return _section(
           title: 'Verify your business',
           subtitle:
-              'Add GST / PAN to get a Verified Employer badge — verified employers get 3x more applications and rank higher. You can skip and do this later.',
-          subtitleWidget: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: 'Add GST / PAN to get a '),
-                TextSpan(
-                  text: 'Verified Employer',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(
-                  text:
-                      ' badge — verified employers get 3x more applications and rank higher. You can skip and do this later.',
-                ),
-              ],
-            ),
-            style: TextStyle(
-              color: context.mutedText,
-              fontSize: 14,
-              height: 1.5,
-            ),
-          ),
+              'Add your GST or business PAN, then photos of your documents. The app opens as soon as you send them.',
           children: [
             const _FieldLabel('GST number'),
             _Input(
@@ -1464,13 +1477,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
             const SizedBox(height: 16),
-            // It looked like an upload area but did nothing: it now saves the
-            // profile and opens Verification, where the documents go.
+            // It looked like an upload area but did nothing: it now
+            // opens Verification, where the documents go.
             InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: loading
-                  ? null
-                  : () => _saveAndFinish(finish: true, openKyc: true),
+              onTap: loading ? null : _finish,
               child: CustomPaint(
                 painter: _DashedBorderPainter(),
                 child: Container(
@@ -1573,60 +1584,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       border: Border(top: BorderSide(color: AppColors.line)),
     ),
     child: step == 4
-        ? Row(
-            children: [
-              // Same height for both, one line each: "Skip for now" broke
-              // over two lines and sat taller than Verify & Finish.
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: loading
-                        ? null
-                        : () => _saveAndFinish(finish: false),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      foregroundColor: AppColors.foreground,
-                      side: const BorderSide(color: AppColors.line),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('Skip for now', maxLines: 1),
-                    ),
-                  ),
-                ),
+        ? SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: loading ? null : _finish,
+              child: Text(
+                finishingVerification ? 'Verifying...' : 'Verify & Finish',
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 3,
-                child: SizedBox(
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: loading
-                        ? null
-                        : () => _saveAndFinish(finish: true),
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        finishingVerification
-                            ? 'Verifying...'
-                            : 'Verify & Finish',
-                        maxLines: 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           )
         : SizedBox(
             width: double.infinity,
@@ -1865,23 +1830,6 @@ class _SelectChip extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
-    ),
-  );
-}
-
-class _OptionalPill extends StatelessWidget {
-  const _OptionalPill();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-    decoration: BoxDecoration(
-      color: AppColors.line2,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      'Optional',
-      style: TextStyle(fontSize: 11, color: context.mutedText),
     ),
   );
 }

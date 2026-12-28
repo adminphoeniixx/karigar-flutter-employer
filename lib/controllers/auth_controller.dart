@@ -39,13 +39,14 @@ class AuthController extends BaseController {
     }
   }
 
-  /// Sign-up was finished or skipped on this phone.
+  /// Sign-up was finished on this phone.
   Future<void> signupFinished(
     String hiringAs, {
     String company = '',
     String legal = '',
   }) => profileSaved({
     'hiring_as': hiringAs,
+    'kyc_needed': false,
     if (company.isNotEmpty) 'company_name': company,
     if (legal.isNotEmpty) 'legal_name': legal,
   });
@@ -127,11 +128,13 @@ class AuthController extends BaseController {
 }
 
 /// Whether this employer still has to finish sign-up. The server's
-/// `hiring_as` is set once step 5 is finished or skipped; builds of the
+/// `kyc_needed` is true until the documents are sent, `hiring_as` is set once
+/// sign-up is saved; builds of the
 /// server without it fall back to "no company name", which is wrong for an
 /// individual (they have none) and kept sending them back to sign-up.
 bool employerNeedsRegistration(Map<String, dynamic>? user) {
   if (user == null) return false;
+  if (user['kyc_needed'] == true) return true;
   if (user.containsKey('hiring_as')) {
     return '${user['hiring_as'] ?? ''}'.trim().isEmpty;
   }

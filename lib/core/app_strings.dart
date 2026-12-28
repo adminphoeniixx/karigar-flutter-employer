@@ -780,8 +780,10 @@ class AppStrings {
     'Add a skill': 'हुनर जोड़ें',
     'e.g. Water tank cleaning': 'जैसे पानी की टंकी साफ़ करना',
     'Verify your identity': 'अपनी पहचान वेरिफ़ाई करें',
-    'Add personal and residence proof to build trust with karigars. You can also do this later.':
-        'कारीगरों का भरोसा पाने के लिए पहचान और पते का सबूत जोड़ें। यह बाद में भी कर सकते हैं।',
+    'Add your personal and residence proof. The app opens as soon as you send them.':
+        'पहचान और पते का सबूत लगाएं। भेजते ही ऐप खुल जाएगा।',
+    'Send your documents to finish signing up.':
+        'साइन-अप पूरा करने के लिए अपने दस्तावेज़ भेजें।',
     'Personal proof': 'पहचान का सबूत',
     'Aadhaar or another identity document': 'आधार या कोई और पहचान पत्र',
     'Residence proof': 'पते का सबूत',
@@ -789,8 +791,8 @@ class AppStrings {
         'मौजूदा पता दिखाने वाला दस्तावेज़',
     'Add proofs now': 'अभी सबूत जोड़ें',
     'Verify your business': 'अपना बिज़नेस वेरिफ़ाई करें',
-    'Add GST / PAN to get a Verified Employer badge — verified employers get 3x more applications and rank higher. You can skip and do this later.':
-        'वेरिफ़ाइड एम्प्लॉयर बैज के लिए GST / PAN जोड़ें — वेरिफ़ाइड एम्प्लॉयर को 3 गुना ज़्यादा आवेदन मिलते हैं। चाहें तो बाद में करें।',
+    'Add your GST or business PAN, then photos of your documents. The app opens as soon as you send them.':
+        'GST या बिज़नेस PAN लिखें, फिर दस्तावेज़ों की फ़ोटो लगाएं। भेजते ही ऐप खुल जाएगा।',
     'Upload GST / registration proof': 'GST / रजिस्ट्रेशन का सबूत अपलोड करें',
     'JPG / PNG / PDF · max 5MB': 'JPG / PNG / PDF · ज़्यादा से ज़्यादा 5MB',
     'Complete your profile': 'अपनी प्रोफ़ाइल पूरी करें',
@@ -1494,16 +1496,18 @@ class AppStrings {
     'Add a skill': 'Skill jodein',
     'e.g. Water tank cleaning': 'jaise paani ki tanki saaf karna',
     'Verify your identity': 'Apni pehchaan verify karein',
-    'Add personal and residence proof to build trust with karigars. You can also do this later.':
-        'Karigaron ka bharosa paane ke liye ID aur address proof jodein. Ye baad mein bhi kar sakte hain.',
+    'Add your personal and residence proof. The app opens as soon as you send them.':
+        'Pehchaan aur address ka proof lagayein. Bhejte hi app khul jayega.',
+    'Send your documents to finish signing up.':
+        'Sign-up poora karne ke liye apne documents bhejein.',
     'Personal proof': 'ID proof',
     'Aadhaar or another identity document': 'Aadhaar ya koi aur ID document',
     'Residence proof': 'Address proof',
     'A document showing your current address': 'Current address wala document',
     'Add proofs now': 'Abhi proof jodein',
     'Verify your business': 'Apna business verify karein',
-    'Add GST / PAN to get a Verified Employer badge — verified employers get 3x more applications and rank higher. You can skip and do this later.':
-        'Verified Employer badge ke liye GST / PAN jodein — verified employers ko 3 guna zyada applications milti hain. Chahein to baad mein karein.',
+    'Add your GST or business PAN, then photos of your documents. The app opens as soon as you send them.':
+        'GST ya business PAN likhein, phir documents ki photo lagayein. Bhejte hi app khul jayega.',
     'Upload GST / registration proof': 'GST / registration proof upload karein',
     'JPG / PNG / PDF · max 5MB': 'JPG / PNG / PDF · max 5MB',
     'Complete your profile': 'Apni profile poori karein',

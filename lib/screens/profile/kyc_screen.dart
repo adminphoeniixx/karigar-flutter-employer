@@ -52,6 +52,7 @@ class KycScreen extends StatefulWidget {
     this.businessType,
     this.initialName,
     this.initialAddress,
+    this.initialNumbers = const {},
   });
 
   /// The type to start on when nothing is saved yet (sign-up opens this
@@ -61,6 +62,9 @@ class KycScreen extends StatefulWidget {
   /// What sign-up just took, to start the form with: the name and address
   /// were empty right after the employer typed them (3 Dec QA).
   final String? initialName, initialAddress;
+
+  /// The GST and PAN typed at sign-up, by document key.
+  final Map<String, String> initialNumbers;
   @override
   State<KycScreen> createState() => _KycScreenState();
 }
@@ -173,7 +177,7 @@ class _KycScreenState extends State<KycScreen> {
       final name = _individual
           ? widget.initialName ??
                 '${AppScope.of(context).auth.user?['name'] ?? ''}'
-          : '${digilockerGst['legal_name'] ?? profile?.legalName ?? profile?.companyName ?? ''}';
+          : '${digilockerGst['legal_name'] ?? widget.initialName ?? profile?.legalName ?? profile?.companyName ?? ''}';
       legalName.text = name.trim();
     }
     if (address.text.trim().isEmpty) {
@@ -297,7 +301,9 @@ class _KycScreenState extends State<KycScreen> {
     for (final key in keys) {
       forms.putIfAbsent(key, () {
         final old = _first(saved, (e) => '${e['type']}' == key);
-        return _DocumentForm()..number.text = '${old?['number'] ?? ''}';
+        return _DocumentForm()
+          ..number.text =
+              '${old?['number'] ?? widget.initialNumbers[key] ?? ''}';
       });
     }
     forms.removeWhere((key, _) => !keys.contains(key));
