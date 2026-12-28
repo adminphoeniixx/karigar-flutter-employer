@@ -782,6 +782,18 @@ class AppStrings {
     'Verify your identity': 'अपनी पहचान वेरिफ़ाई करें',
     'Add your personal and residence proof. The app opens as soon as you send them.':
         'पहचान और पते का सबूत लगाएं। भेजते ही ऐप खुल जाएगा।',
+    "I don't have this":
+        'यह मेरे पास नहीं है',
+    'Document you have instead *':
+        'इसकी जगह कौन सा दस्तावेज़ है *',
+    'Choose the document you are sending instead.':
+        'जो दस्तावेज़ भेज रहे हैं वह चुनें।',
+    'Number on that document *':
+        'उस दस्तावेज़ का नंबर *',
+    'Enter the number of the document you are sending instead.':
+        'जो दस्तावेज़ भेज रहे हैं उसका नंबर लिखें।',
+    'Upload a photo of the document you are sending instead.':
+        'जो दस्तावेज़ भेज रहे हैं उसकी फ़ोटो लगाएं।',
     'Send your documents to finish signing up.':
         'साइन-अप पूरा करने के लिए अपने दस्तावेज़ भेजें।',
     'Personal proof': 'पहचान का सबूत',
@@ -1498,6 +1510,18 @@ class AppStrings {
     'Verify your identity': 'Apni pehchaan verify karein',
     'Add your personal and residence proof. The app opens as soon as you send them.':
         'Pehchaan aur address ka proof lagayein. Bhejte hi app khul jayega.',
+    "I don't have this":
+        'Ye mere paas nahi hai',
+    'Document you have instead *':
+        'Iski jagah kaun sa document hai *',
+    'Choose the document you are sending instead.':
+        'Jo document bhej rahe hain wo chunein.',
+    'Number on that document *':
+        'Us document ka number *',
+    'Enter the number of the document you are sending instead.':
+        'Jo document bhej rahe hain uska number likhein.',
+    'Upload a photo of the document you are sending instead.':
+        'Jo document bhej rahe hain uski photo lagayein.',
     'Send your documents to finish signing up.':
         'Sign-up poora karne ke liye apne documents bhejein.',
     'Personal proof': 'ID proof',

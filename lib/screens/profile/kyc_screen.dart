@@ -210,7 +210,11 @@ class _KycScreenState extends State<KycScreen> {
           entry.key: {
             'number': entry.value.number.text,
             'proof_type': entry.value.proofType,
-            'file': entry.value.file?.path,
+            'file': entry.value.document?.path,
+            'missing': entry.value.missing,
+            'alternate': entry.value.alternate,
+            'alternate_number': entry.value.alternateNumber.text,
+            'alternate_file': entry.value.alternateFile?.path,
           },
       },
     };
@@ -247,9 +251,18 @@ class _KycScreenState extends State<KycScreen> {
             entry.value.number.text = '${saved['number'] ?? ''}';
           }
           entry.value.proofType ??= saved['proof_type']?.toString();
-          final path = saved['file']?.toString();
-          if (path != null && File(path).existsSync()) {
-            entry.value.file = File(path);
+          File? kept(String key) {
+            final path = saved[key]?.toString();
+            return path != null && File(path).existsSync() ? File(path) : null;
+          }
+
+          final form = entry.value;
+          form.document ??= kept('file');
+          form.alternateFile ??= kept('alternate_file');
+          if (saved['missing'] is bool) form.missing = saved['missing'] as bool;
+          form.alternate = saved['alternate']?.toString() ?? form.alternate;
+          if (form.alternateNumber.text.isEmpty) {
+            form.alternateNumber.text = '${saved['alternate_number'] ?? ''}';
           }
         }
       }
@@ -301,7 +314,10 @@ class _KycScreenState extends State<KycScreen> {
     for (final key in keys) {
       forms.putIfAbsent(key, () {
         final old = _first(saved, (e) => '${e['type']}' == key);
+        final alternate = old?['alternate'];
         return _DocumentForm()
+          ..missing = old?['missing'] == true
+          ..alternate = alternate is Map ? alternate['type']?.toString() : null
           ..number.text =
               '${old?['number'] ?? widget.initialNumbers[key] ?? ''}';
       });
@@ -388,6 +404,25 @@ class _KycScreenState extends State<KycScreen> {
         savedDocuments,
         (document) => '${document['type']}' == key,
       );
+      if (form.missing) {
+        if (form.alternate == null) {
+          _message('Choose the document you are sending instead.');
+          return;
+        }
+        if (form.alternateNumber.text.trim().isEmpty) {
+          _message('Enter the number of the document you are sending instead.');
+          return;
+        }
+        if (form.file == null && !_alternateSent(saved)) {
+          _message('Upload a photo of the document you are sending instead.');
+          return;
+        }
+        fields['${key}_missing'] = '1';
+        fields['${key}_alt_type'] = form.alternate!;
+        fields['${key}_alt_number'] = form.alternateNumber.text.trim();
+        if (form.file != null) files['${key}_alt_doc'] = form.file!;
+        continue;
+      }
       if (key == 'address_proof') {
         if (form.proofType == null) {
           _message('Choose the proof you are sending for residence proof.');
@@ -442,6 +477,12 @@ class _KycScreenState extends State<KycScreen> {
     } finally {
       if (mounted) setState(() => submitting = false);
     }
+  }
+
+  /// Whether a photo of the document sent instead is already with us.
+  bool _alternateSent(Map<String, dynamic>? saved) {
+    final sent = saved?['alternate'];
+    return sent is Map && sent['has_file'] == true;
   }
 
   bool _needsPhoto(String key, Map<String, dynamic>? saved) {
@@ -761,6 +802,14 @@ class _KycScreenState extends State<KycScreen> {
                     excludeProofs: forms.containsKey('aadhaar')
                         ? const {'aadhaar'}
                         : const {},
+                    onMissing: (value) {
+                      setState(() => e.value.missing = value);
+                      _saveDraft();
+                    },
+                    alternateErrors: {
+                      for (final part in const ['type', 'number'])
+                        part: ?_fieldError('${e.key}_alt_$part'),
+                    },
                     onRemove: () {
                       setState(() => e.value.file = null);
                       _saveDraft();
@@ -771,6 +820,7 @@ class _KycScreenState extends State<KycScreen> {
                       _saveDraft();
                     },
                     digilocker: switch (e.key) {
+                      _ when e.value.missing => null,
                       'gst' => _gstDigiLocker(),
                       'aadhaar' when _aadhaarVerified => _VerifiedNote(
                         'Aadhaar verified with DigiLocker. No number or photo needed.',
@@ -779,15 +829,19 @@ class _KycScreenState extends State<KycScreen> {
                       _ => null,
                     },
                     hideNumber: e.key == 'aadhaar' && _aadhaarVerified,
-                    hidePhoto: _verifiedByDigiLocker(e.key),
-                    photoRequired: _needsPhoto(e.key, saved),
+                    hidePhoto: !e.value.missing && _verifiedByDigiLocker(e.key),
+                    photoRequired: e.value.missing
+                        ? !_alternateSent(saved)
+                        : _needsPhoto(e.key, saved),
                     check: saved?['check'] is Map
                         ? Map<String, dynamic>.from(saved!['check'] as Map)
                         : null,
                     errorText: _fieldError(
                       '${docs[e.key]?['number_field'] ?? '${e.key}_number'}',
                     ),
-                    fileError: _fieldError('${e.key}_doc'),
+                    fileError: _fieldError(
+                      e.value.missing ? '${e.key}_alt_doc' : '${e.key}_doc',
+                    ),
                   );
                 }),
                 if ((type == 'individual' || type == 'proprietorship') &&
@@ -892,7 +946,6 @@ class _KycScreenState extends State<KycScreen> {
     final documents = (kyc['documents'] as List? ?? const [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
-        .where((d) => d['missing'] != true)
         .toList();
     Widget row(String label, String value) => Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -950,7 +1003,11 @@ class _KycScreenState extends State<KycScreen> {
                       LucideIcons.fileCheck,
                       color: AppColors.green,
                     ),
-                    title: Text('${document['label'] ?? document['type']}'),
+                    title: Text(
+                      document['alternate'] is Map
+                          ? '${document['alternate']['label']}'
+                          : '${document['label'] ?? document['type']}',
+                    ),
                     subtitle: document['number']?.toString().isNotEmpty == true
                         ? Text('${document['number']}')
                         : document['has_file'] == true
@@ -1004,9 +1061,20 @@ class _VerifiedNote extends StatelessWidget {
 class _DocumentForm {
   final number = TextEditingController();
   final numberFocus = FocusNode();
-  File? file;
   String? proofType;
+
+  /// "I don't have this": another document, its number and photo instead.
+  bool missing = false;
+  String? alternate;
+  final alternateNumber = TextEditingController();
+  File? document, alternateFile;
+
+  /// The photo of whichever of the two is being sent.
+  File? get file => missing ? alternateFile : document;
+  set file(File? value) => missing ? alternateFile = value : document = value;
+
   void dispose() {
+    alternateNumber.dispose();
     number.dispose();
     numberFocus.dispose();
   }
@@ -1021,6 +1089,8 @@ class _DocumentCard extends StatelessWidget {
     required this.photoRequired,
     required this.onRemove,
     required this.onChanged,
+    required this.onMissing,
+    this.alternateErrors = const {},
     this.excludeProofs = const {},
     this.digilocker,
     this.hideNumber = false,
@@ -1033,6 +1103,8 @@ class _DocumentCard extends StatelessWidget {
   final Map<String, dynamic> config;
   final _DocumentForm form;
   final VoidCallback pick, onRemove, onChanged;
+  final ValueChanged<bool> onMissing;
+  final Map<String, String> alternateErrors;
   final Set<String> excludeProofs;
   final Widget? digilocker;
   final bool photoRequired, hideNumber, hidePhoto;
@@ -1040,6 +1112,9 @@ class _DocumentCard extends StatelessWidget {
   final String? errorText, fileError;
   @override
   Widget build(BuildContext context) {
+    final alternates = (config['alternates'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
     return Card(
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
@@ -1063,8 +1138,58 @@ class _DocumentCard extends StatelessWidget {
                   ),
                 ),
               ),
+            // As on the website. Without it a shop with no GST number could not
+            // finish signing up. Not for what DigiLocker already verified.
+            if (alternates.isNotEmpty && !hideNumber)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: form.missing,
+                onChanged: (value) => onMissing(value ?? false),
+                title: const Text("I don't have this"),
+              ),
             const SizedBox(height: 12),
-            if ('${config['key'] ?? ''}' == 'address_proof') ...[
+            if (form.missing && !hideNumber) ...[
+              const _KycLabel('Document you have instead *'),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue:
+                    alternates.any((item) => '${item['key']}' == form.alternate)
+                    ? form.alternate
+                    : null,
+                decoration: InputDecoration(
+                  hintText: context.tr('Choose one'),
+                  errorText: alternateErrors['type'],
+                ),
+                items: alternates
+                    .map(
+                      (item) => DropdownMenuItem(
+                        value: '${item['key']}',
+                        child: Text(
+                          '${item['label'] ?? item['key']}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  form.alternate = value;
+                  onChanged();
+                },
+              ),
+              const SizedBox(height: 12),
+              const _KycLabel('Number on that document *'),
+              TextField(
+                controller: form.alternateNumber,
+                onChanged: (_) => onChanged(),
+                inputFormatters: [LengthLimitingTextInputFormatter(50)],
+                decoration: InputDecoration(
+                  errorText: alternateErrors['number'],
+                ),
+              ),
+            ] else if ('${config['key'] ?? ''}' == 'address_proof') ...[
               const _KycLabel('Proof you are sending *'),
               DropdownButtonFormField<String>(
                 // Set only by this dropdown, so a starting value is enough.
