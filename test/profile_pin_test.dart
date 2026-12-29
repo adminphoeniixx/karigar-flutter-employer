@@ -142,4 +142,9 @@ void main() {
     expect(sent['latitude'], 26.29);
     expect(sent['longitude'], 73.03);
   });
+
+  testWidgets('the area is saved with the address', (tester) async {
+    final sent = await save(tester, profile: {'area': 'Shastri Nagar'});
+    expect(sent['area'], 'Shastri Nagar');
+  });
 }

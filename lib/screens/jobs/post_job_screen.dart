@@ -3516,9 +3516,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   /// next save updates it instead of making a second job.
   int? _keptDraftId;
 
-  /// The business is not verified yet: the job is kept in Drafts before the
-  /// employer leaves for the documents, where all they typed used to be lost
-  /// (29 Dec 2026). False when it could not be saved.
+  /// Not verified, no plan or no AI credits yet: the job is kept in Drafts
+  /// before the employer leaves for the documents or the payment, where all
+  /// they typed used to be lost (29 Dec 2026). False when it could not be saved.
   Future<bool> _keepAsDraft(Json values) async {
     final scope = AppScope.of(context);
     try {
@@ -4371,6 +4371,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
         setState(() => loading = false);
         if (action == 'draft') await _submit('draft');
         if (action == 'plans' && mounted) {
+          // Paying leaves the app; Android may close this form meanwhile.
+          await _keepAsDraft(values);
+          if (!mounted) return;
           await Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const PlansScreen()),
@@ -4394,7 +4397,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
             ],
           ),
         );
-        if (recharge == true && mounted) await _rechargeAndRefresh();
+        if (recharge == true && mounted) {
+          if (canDraft) await _keepAsDraft(values);
+          if (mounted) await _rechargeAndRefresh();
+        }
       } else if (exception.code == 'verification_required') {
         final kept = canDraft && await _keepAsDraft(values);
         if (!mounted) return;

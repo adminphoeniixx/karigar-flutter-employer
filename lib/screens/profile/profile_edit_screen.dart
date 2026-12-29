@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:employer_kariger_app/core/area_pin.dart';
 import 'package:employer_kariger_app/core/business_name.dart';
 import 'package:employer_kariger_app/core/gstin.dart';
 import 'package:employer_kariger_app/core/api/api_exception.dart';
@@ -75,6 +76,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final industryController = TextEditingController();
   final aboutController = TextEditingController();
   final addressController = TextEditingController();
+  final areaController = TextEditingController();
+  bool _areasLoading = false;
   final stateController = TextEditingController();
   final cityController = TextEditingController();
   bool loading = true;
@@ -118,6 +121,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       industryController.text = profile.industry ?? '';
       aboutController.text = profile.about ?? '';
       addressController.text = profile.address ?? '';
+      areaController.text = profile.area ?? '';
       stateController.text = profile.state ?? '';
       cityController.text = profile.city ?? '';
       selectedHiringCategories
@@ -175,6 +179,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       stateController.text = selectedState;
       if (!keepCity) {
         cityController.clear();
+        areaController.clear();
         _siteLocation = null;
         _townChanged = true;
       }
@@ -213,11 +218,54 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
     if (picked != null && mounted) {
       setState(() {
+        if (cityController.text != picked) areaController.clear();
         cityController.text = picked;
         _siteLocation = null;
         _townChanged = true;
       });
       _pinFromEnteredLocation();
+    }
+  }
+
+  /// The area under the city: it goes into the company address on jobs, so a
+  /// changed address needs it too. One that is not listed can be typed.
+  Future<void> _pickArea() async {
+    final city = cityController.text.trim(), state = stateController.text.trim();
+    if (city.isEmpty || _areasLoading) return;
+    setState(() => _areasLoading = true);
+    var areas = const <Map<String, dynamic>>[];
+    try {
+      areas = await AppScope.of(context).api.areas(state, city);
+    } catch (_) {
+      // The area can still be typed.
+    } finally {
+      if (mounted) setState(() => _areasLoading = false);
+    }
+    if (!mounted || city != cityController.text.trim()) return;
+    final picked = (await showSearchableOptionSheet(
+      context,
+      title: 'Select area in $city',
+      values: [for (final area in areas) '${area['name']}'],
+      allowCustom: true,
+    ))?.trim();
+    if (picked == null || picked.isEmpty || !mounted) return;
+    setState(() => areaController.text = picked);
+    final turn = ++_pinTurn;
+    final listed = areas.where(
+      (area) => '${area['name']}'.toLowerCase() == picked.toLowerCase(),
+    );
+    final lat = listed.isEmpty ? null : listed.first['latitude'];
+    final lng = listed.isEmpty ? null : listed.first['longitude'];
+    final point = await findAreaPoint(
+      area: picked,
+      city: city,
+      state: state,
+      listed: lat is num && lng is num
+          ? LatLng(lat.toDouble(), lng.toDouble())
+          : null,
+    );
+    if (point != null && mounted && turn == _pinTurn) {
+      setState(() => _siteLocation = point);
     }
   }
 
@@ -313,6 +361,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       'hiring_categories': selectedHiringCategories.toList(),
       'about': aboutController.text.trim(),
       'address': addressController.text.trim(),
+      'area': areaController.text.trim().isEmpty
+          ? null
+          : areaController.text.trim(),
       'state': stateController.text.trim(),
       'city': cityController.text.trim(),
       if (_siteLocation != null || _townChanged) ...{
@@ -413,6 +464,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       industryController,
       aboutController,
       addressController,
+      areaController,
       stateController,
       cityController,
     ]) {
@@ -625,6 +677,20 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: areaController,
+                  readOnly: true,
+                  onTap: _pickArea,
+                  decoration: InputDecoration(
+                    labelText: context.tr('Area / locality'),
+                    hintText: context.tr(
+                      _areasLoading ? 'Loading...' : 'Select area',
+                    ),
+                    suffixIcon: const Icon(Icons.search),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 const Text(
                   'Pin office / site location',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),

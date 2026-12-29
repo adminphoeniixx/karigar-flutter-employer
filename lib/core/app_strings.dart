@@ -867,6 +867,8 @@ class AppStrings {
     'KYC Verification': 'KYC सत्यापन',
     'Mobile number': 'मोबाइल नंबर',
     'Select state': 'राज्य चुनें',
+    'Area / locality': 'इलाका',
+    'Select area': 'इलाका चुनें',
     'State': 'राज्य',
     'Remove': 'हटाएं',
   };
@@ -1627,6 +1629,8 @@ class AppStrings {
     'KYC Verification': 'KYC verification',
     'Mobile number': 'Mobile number',
     'Select state': 'State chunein',
+    'Area / locality': 'Area / locality',
+    'Select area': 'Area chunein',
     'State': 'State',
     'Remove': 'Hatayein',
   };

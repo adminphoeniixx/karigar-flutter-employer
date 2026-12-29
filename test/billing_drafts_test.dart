@@ -271,6 +271,36 @@ void main() {
     expect(statuses, ['active', 'draft']);
   });
 
+  testWidgets('the job is kept in Drafts before the plans open', (
+    tester,
+  ) async {
+    final statuses = <String>[];
+    final api = service((request) async {
+      if (request.method == 'PUT') {
+        final body = Json.from(jsonDecode(request.body));
+        statuses.add(body['status']);
+        return body['status'] == 'active'
+            ? jsonResponse({
+                'message': 'Subscribe to a plan to post jobs.',
+                'code': 'subscription_required',
+              }, 422)
+            : jsonResponse({'message': 'Draft saved.', 'job': body});
+      }
+      return jsonResponse({'plans': []});
+    });
+    await tester.pumpWidget(harness(api, PostJobScreen(job: draft)));
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 3; step++) {
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Publish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Renew plan'));
+    await tester.pumpAndSettle();
+    expect(statuses, ['active', 'draft']);
+  });
+
   testWidgets('a job refused until the business is verified is kept in Drafts', (
     tester,
   ) async {
