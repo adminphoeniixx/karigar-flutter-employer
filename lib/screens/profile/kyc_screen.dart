@@ -316,7 +316,7 @@ class _KycScreenState extends State<KycScreen> {
         final old = _first(saved, (e) => '${e['type']}' == key);
         final alternate = old?['alternate'];
         return _DocumentForm()
-          ..missing = old?['missing'] == true
+          ..missing = old?['missing'] == true || old?['not_given'] == true
           ..alternate = alternate is Map ? alternate['type']?.toString() : null
           ..number.text =
               '${old?['number'] ?? widget.initialNumbers[key] ?? ''}';
@@ -404,6 +404,11 @@ class _KycScreenState extends State<KycScreen> {
         savedDocuments,
         (document) => '${document['type']}' == key,
       );
+      // GST may be left out (29 Dec 2026): nothing filled in, nothing asked.
+      if (_isOptional(key) && form.isEmpty) {
+        if (form.missing) fields['${key}_missing'] = '1';
+        continue;
+      }
       if (form.missing) {
         if (form.alternate == null) {
           _message('Choose the document you are sending instead.');
@@ -484,6 +489,9 @@ class _KycScreenState extends State<KycScreen> {
     final sent = saved?['alternate'];
     return sent is Map && sent['has_file'] == true;
   }
+
+  /// Whether the server lets this document be left out.
+  bool _isOptional(String key) => docs[key]?['optional'] == true;
 
   bool _needsPhoto(String key, Map<String, dynamic>? saved) {
     return saved?['has_file'] != true && !_verifiedByDigiLocker(key);
@@ -816,7 +824,9 @@ class _KycScreenState extends State<KycScreen> {
                     },
                     onChanged: () {
                       // The GST button and "verified" follow the number typed.
-                      if (e.key == 'gst') setState(() {});
+                      if (e.key == 'gst' || _isOptional(e.key)) {
+                        setState(() {});
+                      }
                       _saveDraft();
                     },
                     digilocker: switch (e.key) {
@@ -830,6 +840,7 @@ class _KycScreenState extends State<KycScreen> {
                     },
                     hideNumber: e.key == 'aadhaar' && _aadhaarVerified,
                     hidePhoto: !e.value.missing && _verifiedByDigiLocker(e.key),
+                    optional: _isOptional(e.key),
                     photoRequired: e.value.missing
                         ? !_alternateSent(saved)
                         : _needsPhoto(e.key, saved),
@@ -995,7 +1006,9 @@ class _KycScreenState extends State<KycScreen> {
                   'Documents',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                 ),
-                for (final document in documents)
+                for (final document in documents.where(
+                  (item) => item['not_given'] != true,
+                ))
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -1073,6 +1086,13 @@ class _DocumentForm {
   File? get file => missing ? alternateFile : document;
   set file(File? value) => missing ? alternateFile = value : document = value;
 
+  /// Nothing typed, chosen or photographed on the side being sent.
+  bool get isEmpty =>
+      file == null &&
+      (missing
+          ? alternate == null && alternateNumber.text.trim().isEmpty
+          : number.text.trim().isEmpty);
+
   void dispose() {
     alternateNumber.dispose();
     number.dispose();
@@ -1095,6 +1115,7 @@ class _DocumentCard extends StatelessWidget {
     this.digilocker,
     this.hideNumber = false,
     this.hidePhoto = false,
+    this.optional = false,
     this.check,
     this.errorText,
     this.fileError,
@@ -1107,7 +1128,7 @@ class _DocumentCard extends StatelessWidget {
   final Map<String, String> alternateErrors;
   final Set<String> excludeProofs;
   final Widget? digilocker;
-  final bool photoRequired, hideNumber, hidePhoto;
+  final bool photoRequired, hideNumber, hidePhoto, optional;
   final Map<String, dynamic>? check;
   final String? errorText, fileError;
   @override
@@ -1122,7 +1143,23 @@ class _DocumentCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (optional) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '(optional)',
+                    style: TextStyle(color: context.mutedText, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
             if (check != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -1148,11 +1185,26 @@ class _DocumentCard extends StatelessWidget {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: form.missing,
                 onChanged: (value) => onMissing(value ?? false),
-                title: const Text("I don't have this"),
+                title: Text(
+                  '${config['key']}' == 'gst'
+                      ? "I don't have a GST"
+                      : "I don't have this",
+                ),
+              ),
+            if (optional)
+              Text(
+                form.missing
+                    ? 'You can submit without it. Another business proof is optional.'
+                    : 'No GST? Leave this empty.',
+                style: TextStyle(color: context.mutedText, fontSize: 12),
               ),
             const SizedBox(height: 12),
             if (form.missing && !hideNumber) ...[
-              const _KycLabel('Document you have instead *'),
+              _KycLabel(
+                optional
+                    ? 'Document you have instead'
+                    : 'Document you have instead *',
+              ),
               DropdownButtonFormField<String>(
                 isExpanded: true,
                 initialValue:
@@ -1180,7 +1232,11 @@ class _DocumentCard extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 12),
-              const _KycLabel('Number on that document *'),
+              _KycLabel(
+                optional
+                    ? 'Number on that document'
+                    : 'Number on that document *',
+              ),
               TextField(
                 controller: form.alternateNumber,
                 onChanged: (_) => onChanged(),
@@ -1212,7 +1268,7 @@ class _DocumentCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ] else if (!hideNumber) ...[
-              _KycLabel('$label number *'),
+              _KycLabel(optional ? '$label number' : '$label number *'),
               TextField(
                 controller: form.number,
                 focusNode: form.numberFocus,
@@ -1308,7 +1364,9 @@ class _DocumentCard extends StatelessWidget {
                 icon: const Icon(LucideIcons.camera, size: 18),
                 label: Text(
                   photoRequired
-                      ? 'Add a photo or PDF *'
+                      ? (optional && form.isEmpty
+                            ? 'Add a photo or PDF'
+                            : 'Add a photo or PDF *')
                       : 'Photo or PDF already uploaded · change',
                 ),
               ),

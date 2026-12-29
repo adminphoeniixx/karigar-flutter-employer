@@ -8,7 +8,11 @@ import 'billing_drafts_test.dart' show harness, jsonResponse, service;
 /// 28 Dec 2026: a shop with no GST number could not finish signing up in the
 /// app; the website always had "I don't have this".
 void main() {
-  Future<void> open(WidgetTester tester, {Map<String, dynamic>? kyc}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Map<String, dynamic>? kyc,
+    bool optional = false,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1080, 3200);
     tester.view.devicePixelRatio = 2;
@@ -30,6 +34,7 @@ void main() {
                       'key': 'gst',
                       'label': 'GST certificate',
                       'number_field': 'gstin',
+                      'optional': optional,
                       'alternates': [
                         {'key': 'udyam', 'label': 'Udyam registration'},
                         {'key': 'other', 'label': 'Other business proof'},
@@ -62,7 +67,7 @@ void main() {
   ) async {
     await open(tester);
     expect(find.text('GST certificate number *'), findsOneWidget);
-    await tester.tap(find.text("I don't have this"));
+    await tester.tap(find.text("I don't have a GST"));
     await tester.pumpAndSettle();
     expect(find.text('GST certificate number *'), findsNothing);
     expect(find.text('Verify GST with DigiLocker'), findsNothing);
@@ -84,6 +89,42 @@ void main() {
       find.text('Upload a photo of the document you are sending instead.'),
       findsOneWidget,
     );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 7));
+  });
+
+  testWidgets('an optional GST can be left empty, a typed one needs its photo', (
+    tester,
+  ) async {
+    await open(tester, optional: true);
+    expect(find.text('(optional)'), findsOneWidget);
+    expect(find.text('GST certificate number'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '29AAFCS1234K1Z8');
+    await submit(tester);
+    expect(
+      find.text('Upload a photo or PDF of GST certificate.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, '');
+    await submit(tester);
+    expect(find.textContaining('Upload a photo'), findsNothing);
+    expect(find.textContaining('Enter GST'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 7));
+  });
+
+  testWidgets('"I don\'t have a GST" on an optional GST asks for nothing else', (
+    tester,
+  ) async {
+    await open(tester, optional: true);
+    await tester.tap(find.text("I don't have a GST"));
+    await tester.pumpAndSettle();
+    await submit(tester);
+    expect(find.textContaining('you are sending instead.'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 7));
   });

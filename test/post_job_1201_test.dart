@@ -172,6 +172,42 @@ void main() {
     expect(saved!['contact_email'], 'hr@ramesh.in');
   });
 
+  testWidgets('overtime, PF, ESI, travel and stay are ticked one by one', (
+    tester,
+  ) async {
+    Json? saved;
+    await openForm(
+      tester,
+      PostJobScreen(
+        job: EmployerJob.fromJson(
+          job({
+            'perks': ['PF', 'Food'],
+          }),
+        ),
+      ),
+      (request) {
+        if (request.method == 'PUT') {
+          saved = Json.from(jsonDecode(request.body));
+        }
+      },
+    );
+    for (final extra in ['PF', 'Overtime pay', 'Accommodation']) {
+      final box = find.widgetWithText(CheckboxListTile, extra);
+      await tester.ensureVisible(box);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+    }
+    for (var step = 0; step < 3; step++) {
+      await next(tester);
+    }
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(
+      saved!['perks'],
+      unorderedEquals(['Food', 'Overtime pay', 'Accommodation']),
+    );
+  });
+
   testWidgets('core time longer than the flexible hours stops Next', (
     tester,
   ) async {

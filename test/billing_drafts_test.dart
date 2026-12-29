@@ -271,6 +271,44 @@ void main() {
     expect(statuses, ['active', 'draft']);
   });
 
+  testWidgets('a job refused until the business is verified is kept in Drafts', (
+    tester,
+  ) async {
+    final sent = <Json>[];
+    final api = service((request) async {
+      if (request.method == 'PUT') {
+        final body = Json.from(jsonDecode(request.body));
+        sent.add(body);
+        return body['status'] == 'active'
+            ? jsonResponse({
+                'message': 'Verify your business (PAN / GST) to post jobs.',
+                'code': 'verification_required',
+              }, 422)
+            : jsonResponse({'message': 'Draft saved.', 'job': body});
+      }
+      return jsonResponse({});
+    });
+    await tester.pumpWidget(harness(api, PostJobScreen(job: draft)));
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 3; step++) {
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Publish'));
+    await tester.pumpAndSettle();
+
+    expect(sent.map((body) => body['status']), ['active', 'draft']);
+    expect(sent.last['title'], sent.first['title']);
+    expect(
+      find.textContaining('Your job is saved in My Jobs, under Drafts.'),
+      findsOneWidget,
+    );
+    expect(find.text('Verify business'), findsOneWidget);
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PostJobScreen), findsOneWidget);
+  });
+
   testWidgets('Razorpay resync verifies a recovered subscription callback', (
     tester,
   ) async {

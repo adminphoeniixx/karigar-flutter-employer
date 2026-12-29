@@ -323,6 +323,8 @@ class AppStrings {
         'कैटेगरी चुनें, या कोई न मिले तो "अन्य"।',
     'Business verification required': 'बिज़नेस सत्यापन आवश्यक है',
     'Verify business': 'बिज़नेस सत्यापित करें',
+    'Your job is saved in My Jobs, under Drafts. You can post it once your business is verified.':
+        'आपकी जॉब My Jobs के Drafts में सेव हो गई है। बिज़नेस सत्यापित होने के बाद आप इसे पोस्ट कर सकते हैं।',
     'Submit your details for review.': 'समीक्षा के लिए अपनी जानकारी भेजें।',
     'Set up your business': 'अपना बिज़नेस सेट करें',
     'Business name and contact person are required.':
@@ -782,6 +784,33 @@ class AppStrings {
     'Verify your identity': 'अपनी पहचान वेरिफ़ाई करें',
     'Add your personal and residence proof. The app opens as soon as you send them.':
         'पहचान और पते का सबूत लगाएं। भेजते ही ऐप खुल जाएगा।',
+    // 29 Dec 2026: GST is optional.
+    "I don't have a GST":
+        'मेरे पास GST नहीं है',
+    'That is fine. Enter your business PAN and continue.':
+        'कोई बात नहीं। अपना बिज़नेस PAN लिखें और आगे बढ़ें।',
+    'What else do you give?':
+        'साथ में और क्या देते हैं?',
+    'Tick each one the karigar gets besides the pay.':
+        'वेतन के अलावा कारीगर को जो मिलता है, उस पर टिक करें।',
+    'Per-piece rate, performance or festival bonus…':
+        'पीस रेट, परफ़ॉर्मेंस या त्योहार बोनस…',
+    'Overtime pay':
+        'ओवरटाइम का पैसा',
+    'Travel allowance':
+        'आने-जाने का भत्ता',
+    'Accommodation':
+        'रहने की जगह',
+    'GST number (optional)':
+        'GST नंबर (ज़रूरी नहीं)',
+    'No GST? Leave this empty.':
+        'GST नहीं है? इसे खाली छोड़ दें।',
+    'You can submit without it. Another business proof is optional.':
+        'इसके बिना भी भेज सकते हैं। बिज़नेस का कोई और सबूत देना ज़रूरी नहीं।',
+    'Document you have instead':
+        'इसकी जगह कौन सा दस्तावेज़ है',
+    'Number on that document':
+        'उस दस्तावेज़ का नंबर',
     "I don't have this":
         'यह मेरे पास नहीं है',
     'Document you have instead *':
@@ -1280,6 +1309,8 @@ class AppStrings {
     'Back to plans': 'Plans par wapas',
     'Usually hiring for': 'Aam taur par inke liye hiring',
     'Active, closed & drafts': 'Active, band aur drafts',
+    'Your job is saved in My Jobs, under Drafts. You can post it once your business is verified.':
+        'Aapki job My Jobs ke Drafts mein save ho gayi hai. Business verify hone ke baad aap ise post kar sakte hain.',
     'Candidates saved across all jobs': 'Sabhi jobs se saved candidates',
     'How karigars rated you': 'Karigaron ne aapko kaisi rating di',
     'Subscriptions and karigar contacts': 'Subscriptions aur karigar contacts',
@@ -1510,6 +1541,33 @@ class AppStrings {
     'Verify your identity': 'Apni pehchaan verify karein',
     'Add your personal and residence proof. The app opens as soon as you send them.':
         'Pehchaan aur address ka proof lagayein. Bhejte hi app khul jayega.',
+    // 29 Dec 2026: GST is optional.
+    "I don't have a GST":
+        'Mere paas GST nahi hai',
+    'That is fine. Enter your business PAN and continue.':
+        'Koi baat nahi. Apna business PAN likhein aur aage badhein.',
+    'What else do you give?':
+        'Saath mein aur kya dete hain?',
+    'Tick each one the karigar gets besides the pay.':
+        'Salary ke alawa karigar ko jo milta hai, us par tick karein.',
+    'Per-piece rate, performance or festival bonus…':
+        'Per-piece rate, performance ya tyohaar bonus…',
+    'Overtime pay':
+        'Overtime ka paisa',
+    'Travel allowance':
+        'Travel allowance',
+    'Accommodation':
+        'Rehne ki jagah',
+    'GST number (optional)':
+        'GST number (zaroori nahi)',
+    'No GST? Leave this empty.':
+        'GST nahi hai? Ise khali chhod dein.',
+    'You can submit without it. Another business proof is optional.':
+        'Iske bina bhi bhej sakte hain. Business ka koi aur proof dena zaroori nahi.',
+    'Document you have instead':
+        'Iski jagah kaun sa document hai',
+    'Number on that document':
+        'Us document ka number',
     "I don't have this":
         'Ye mere paas nahi hai',
     'Document you have instead *':

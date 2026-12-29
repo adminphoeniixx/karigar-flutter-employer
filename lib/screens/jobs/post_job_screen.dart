@@ -543,7 +543,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 'Bonus / incentive on top',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              subtitle: const Text('Per-piece rate, overtime, festival bonus…'),
+              subtitle: const Text(
+                'Per-piece rate, performance or festival bonus…',
+              ),
               value: givesIncentive,
               onChanged: (v) => setState(() => givesIncentive = v),
             ),
@@ -594,7 +596,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   const SizedBox(height: 12),
                   const _Label('What is the bonus for?'),
                   _Input(
-                    hint: 'e.g. Overtime',
+                    hint: 'e.g. Per-piece rate',
                     controller: incentiveTypeController,
                     onChanged: (_) => setState(() {}),
                   ),
@@ -602,7 +604,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   _singleChips(
                     const [
                       'Per-piece rate',
-                      'Overtime',
                       'Performance bonus',
                       'Festival bonus',
                       'Commission',
@@ -615,6 +616,25 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     ),
                   ),
                 ],
+              ),
+            const SizedBox(height: 14),
+            const Text(
+              'What else do you give?',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Tick each one the karigar gets besides the pay.',
+              style: TextStyle(color: context.mutedText, fontSize: 12),
+            ),
+            for (final extra in _payExtras)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                value: _hasPerk(extra),
+                onChanged: (_) => _togglePayExtra(extra),
+                title: Text(extra, style: const TextStyle(fontSize: 14)),
               ),
           ],
         ),
@@ -1372,6 +1392,32 @@ class _PostJobScreenState extends State<PostJobScreen> {
     ],
   );
 
+  /// What comes with the pay, each asked on its own under Pay (29 Dec 2026)
+  /// and saved with the perks. As on the website.
+  static const _payExtras = [
+    'Overtime pay',
+    'PF',
+    'ESI',
+    'Travel allowance',
+    'Accommodation',
+  ];
+
+  bool _isPayExtra(String perk) =>
+      _payExtras.any((extra) => extra.toLowerCase() == perk.toLowerCase());
+
+  bool _hasPerk(String perk) =>
+      selectedPerks.any((item) => item.toLowerCase() == perk.toLowerCase());
+
+  void _togglePayExtra(String extra) => setState(() {
+    if (_hasPerk(extra)) {
+      selectedPerks.removeWhere(
+        (item) => item.toLowerCase() == extra.toLowerCase(),
+      );
+    } else {
+      selectedPerks.add(extra);
+    }
+  });
+
   void _savePerk(String value) {
     final perk = value.trim();
     if (perk.isEmpty || perk.length > 40 || selectedPerks.length >= 15) return;
@@ -1719,21 +1765,22 @@ class _PostJobScreenState extends State<PostJobScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            // Bonus and overtime are said on step 1 ("Bonus / incentive on
-            // top"); offering them again here let the two disagree.
+            // Bonus, overtime pay, PF, ESI, travel and accommodation are asked
+            // under Pay on step 1; offering them again let the two disagree.
             _chipsWithCustom(
               perks
                   .where(
                     (perk) =>
-                        selectedPerks.contains(perk) ||
-                        !const {
-                          'bonus',
-                          'overtime pay',
-                          'overtime',
-                        }.contains(perk.toLowerCase()),
+                        !_isPayExtra(perk) &&
+                        (selectedPerks.contains(perk) ||
+                            !const {
+                              'bonus',
+                              'overtime',
+                            }.contains(perk.toLowerCase())),
                   )
                   .toList(),
               selectedPerks,
+              hidden: _isPayExtra,
             ),
             const SizedBox(height: 10),
             _addPerkField(),
@@ -3465,6 +3512,30 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
   String? _baseline;
 
+  /// The draft this new job was kept as when it could not go live yet: the
+  /// next save updates it instead of making a second job.
+  int? _keptDraftId;
+
+  /// The business is not verified yet: the job is kept in Drafts before the
+  /// employer leaves for the documents, where all they typed used to be lost
+  /// (29 Dec 2026). False when it could not be saved.
+  Future<bool> _keepAsDraft(Json values) async {
+    final scope = AppScope.of(context);
+    try {
+      final response = await scope.api.saveJob({
+        ...values,
+        'status': 'draft',
+      }, id: widget.job?.id ?? _keptDraftId);
+      final job = response['job'];
+      _keptDraftId ??= int.tryParse('${job is Map ? job['id'] : ''}');
+      _baseline = _snapshot();
+      unawaited(scope.jobs.load());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// A new job starts with the plan's live days. The contact box stays
   /// empty: the employer fills it in on every post (QA 7 Dec 2026), so
   /// `contact_defaults` is no longer read.
@@ -3596,7 +3667,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       return;
     }
     if (!_changed) {
-      Navigator.pop(context);
+      Navigator.pop(context, _keptDraftId == null ? null : true);
       return;
     }
     final choice = await showDialog<String>(
@@ -3604,7 +3675,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
       builder: (dialogContext) => _LeaveFormDialog(canDraft: canDraft),
     );
     if (!mounted) return;
-    if (choice == 'leave') Navigator.pop(context);
+    if (choice == 'leave') {
+      Navigator.pop(context, _keptDraftId == null ? null : true);
+    }
     if (choice == 'draft') await _submit('draft');
   }
 
@@ -4147,7 +4220,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     try {
       final response = await AppScope.of(
         context,
-      ).api.saveJob(values, id: widget.job?.id);
+      ).api.saveJob(values, id: widget.job?.id ?? _keptDraftId);
       if (!mounted) return;
       if (response['code'] == 'job_checking') {
         await _showJobCheckingDialog();
@@ -4323,7 +4396,14 @@ class _PostJobScreenState extends State<PostJobScreen> {
         );
         if (recharge == true && mounted) await _rechargeAndRefresh();
       } else if (exception.code == 'verification_required') {
-        await showVerificationNeeded(context, exception.message);
+        final kept = canDraft && await _keepAsDraft(values);
+        if (!mounted) return;
+        await showVerificationNeeded(
+          context,
+          kept
+              ? 'Your job is saved in My Jobs, under Drafts. You can post it once your business is verified.'
+              : exception.message,
+        );
       } else {
         final errors = exception.errors?.values
             .expand((value) => value is List ? value : [value])
@@ -5003,10 +5083,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
         .toList(),
   );
 
-  Widget _chipsWithCustom(List<String> defaults, Set<String> selected) {
+  Widget _chipsWithCustom(
+    List<String> defaults,
+    Set<String> selected, {
+    bool Function(String value)? hidden,
+  }) {
     final values = [
       ...defaults,
-      ...selected.where((value) => !defaults.contains(value)),
+      ...selected.where(
+        (value) =>
+            !defaults.contains(value) && !(hidden?.call(value) ?? false),
+      ),
     ];
     return _chips(values, selected, multi: true);
   }

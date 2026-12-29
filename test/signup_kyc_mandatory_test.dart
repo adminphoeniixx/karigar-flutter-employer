@@ -120,6 +120,19 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
   });
 
+  testWidgets('"I don\'t have a GST" closes the box, the PAN is enough', (
+    tester,
+  ) async {
+    await openLastStep(tester);
+    await tester.tap(find.text("I don't have a GST"));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('That is fine. Enter your business PAN and continue.'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('documents sent: saved without the legal name they fixed', (
     tester,
   ) async {

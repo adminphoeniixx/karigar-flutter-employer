@@ -62,6 +62,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   Timer? _setupErrorTimer;
   String? gstinError;
 
+  /// "I don't have a GST": the box closes and only the PAN is asked.
+  bool noGst = false;
+
   /// A PAN problem shows under the PAN box, not the GST one.
   String? panError;
   List<String> industries = const [];
@@ -1436,11 +1439,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           subtitle:
               'Add your GST or business PAN, then photos of your documents. The app opens as soon as you send them.',
           children: [
-            const _FieldLabel('GST number'),
+            const _FieldLabel('GST number (optional)'),
             _Input(
               hint: '22ABCDE1234F1ZA',
               controller: gstinController,
               focusNode: gstinFocusNode,
+              enabled: !noGst,
               inputFormatters: [_TaxIdFormatter(maxLength: 15)],
               capitalLetters: true,
               errorText: gstinError,
@@ -1454,7 +1458,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 });
               },
             ),
-            const SizedBox(height: 16),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: noGst,
+              onChanged: (value) => setState(() {
+                noGst = value ?? false;
+                if (noGst) gstinController.clear();
+                gstinError = null;
+              }),
+              title: const Text("I don't have a GST"),
+            ),
+            const SizedBox(height: 8),
             const _FieldLabel('Business PAN'),
             _Input(
               hint: 'ABCDE1234F',
@@ -1473,7 +1490,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'A GST number or the business PAN is enough.',
+              noGst
+                  ? 'That is fine. Enter your business PAN and continue.'
+                  : 'A GST number or the business PAN is enough.',
               style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
             const SizedBox(height: 16),
@@ -1709,6 +1728,7 @@ class _Input extends StatelessWidget {
     this.focusNode,
     this.inputFormatters,
     this.errorText,
+    this.enabled = true,
   });
   final String hint;
   final TextEditingController? controller;
@@ -1718,6 +1738,7 @@ class _Input extends StatelessWidget {
   final FocusNode? focusNode;
   final List<TextInputFormatter>? inputFormatters;
   final String? errorText;
+  final bool enabled;
 
   @override
   // At least the old height, growing with the error: a fixed 70 px cut a
@@ -1726,6 +1747,7 @@ class _Input extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: 46),
     child: TextField(
       controller: controller,
+      enabled: enabled,
       focusNode: focusNode,
       maxLength: maxLength,
       inputFormatters: inputFormatters,
