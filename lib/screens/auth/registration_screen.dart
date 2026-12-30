@@ -740,6 +740,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   String _normalizedTaxId(String value) =>
       value.toUpperCase().replaceAll(RegExp(r'[\s.\-]'), '');
 
+  String _panOrFromGstin() {
+    final pan = _normalizedTaxId(panController.text);
+    final gst = _normalizedTaxId(gstinController.text);
+    return pan.isEmpty && gst.length == 15 ? gst.substring(2, 12) : pan;
+  }
+
   static final _panShape = RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$');
 
   /// What stops "Verify & Finish" on the business step: a GST number or the
@@ -828,7 +834,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 ? const {}
                 : {
                     'gst': _normalizedTaxId(gstinController.text),
-                    'pan': _normalizedTaxId(panController.text),
+                    // A GST number carries the PAN in characters 3-12.
+                    'pan': _panOrFromGstin(),
                   },
           ),
         ),
@@ -1492,7 +1499,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             Text(
               noGst
                   ? 'That is fine. Enter your business PAN and continue.'
-                  : 'A GST number or the business PAN is enough.',
+                  : 'Either one is enough here. In the next step the PAN card is needed; the GST is not.',
               style: TextStyle(fontSize: 12, color: context.mutedText),
             ),
             const SizedBox(height: 16),
@@ -1520,7 +1527,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       ),
                       SizedBox(height: 7),
                       Text(
-                        'Upload GST / registration proof',
+                        'Upload PAN card (and GST, if you have one)',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

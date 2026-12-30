@@ -120,6 +120,22 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
   });
 
+  testWidgets('only a GST number typed: its PAN goes on to the documents', (
+    tester,
+  ) async {
+    await openLastStep(
+      tester,
+      draft: {...answers, 'pan': '', 'gstin': '29AAFCS1234K1Z8'},
+    );
+    await tester.tap(find.text('Verify & Finish'));
+    await tester.pumpAndSettle();
+    final screen = tester.widget<KycScreen>(find.byType(KycScreen));
+    expect(screen.initialNumbers['gst'], '29AAFCS1234K1Z8');
+    expect(screen.initialNumbers['pan'], 'AAFCS1234K');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 7));
+  });
+
   testWidgets('"I don\'t have a GST" closes the box, the PAN is enough', (
     tester,
   ) async {

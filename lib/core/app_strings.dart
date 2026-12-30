@@ -373,8 +373,8 @@ class AppStrings {
         'ज़रूरी दस्तावेज़ देखने के लिए ऊपर चुनें कि आप किस तौर पर हायर कर रहे हैं।',
     'Verify & Finish': 'वेरिफ़ाई करें और पूरा करें',
     'Our team checks your proofs.': 'हमारी टीम आपके प्रमाण जांचती है।',
-    'A GST number or the business PAN is enough.':
-        'GST नंबर या बिज़नेस PAN, कोई एक काफ़ी है।',
+    'Either one is enough here. In the next step the PAN card is needed; the GST is not.':
+        'यहां कोई एक काफ़ी है। अगले स्टेप में PAN कार्ड ज़रूरी है, GST नहीं।',
     'Enter a GST number or the business PAN.': 'GST नंबर या बिज़नेस PAN डालें।',
     'Select the type of work.': 'काम का प्रकार चुनें।',
     'Select at least one skill you hire for.':
@@ -834,7 +834,8 @@ class AppStrings {
     'Verify your business': 'अपना बिज़नेस वेरिफ़ाई करें',
     'Add your GST or business PAN, then photos of your documents. The app opens as soon as you send them.':
         'GST या बिज़नेस PAN लिखें, फिर दस्तावेज़ों की फ़ोटो लगाएं। भेजते ही ऐप खुल जाएगा।',
-    'Upload GST / registration proof': 'GST / रजिस्ट्रेशन का सबूत अपलोड करें',
+    'Upload PAN card (and GST, if you have one)':
+        'PAN कार्ड अपलोड करें (GST है तो वह भी)',
     'JPG / PNG / PDF · max 5MB': 'JPG / PNG / PDF · ज़्यादा से ज़्यादा 5MB',
     'Complete your profile': 'अपनी प्रोफ़ाइल पूरी करें',
     '1 view': '1 बार देखा',
@@ -1592,7 +1593,10 @@ class AppStrings {
     'Verify your business': 'Apna business verify karein',
     'Add your GST or business PAN, then photos of your documents. The app opens as soon as you send them.':
         'GST ya business PAN likhein, phir documents ki photo lagayein. Bhejte hi app khul jayega.',
-    'Upload GST / registration proof': 'GST / registration proof upload karein',
+    'Upload PAN card (and GST, if you have one)':
+        'PAN card upload karein (GST hai to woh bhi)',
+    'Either one is enough here. In the next step the PAN card is needed; the GST is not.':
+        'Yahan koi ek kaafi hai. Agle step mein PAN card zaroori hai, GST nahi.',
     'JPG / PNG / PDF · max 5MB': 'JPG / PNG / PDF · max 5MB',
     'Complete your profile': 'Apni profile poori karein',
     '1 view': '1 view',

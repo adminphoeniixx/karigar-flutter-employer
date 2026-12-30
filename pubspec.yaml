@@ -4,7 +4,7 @@ description: "A new Flutter project."
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # The Play Store has 1.0.3: the next build has to be newer.
-version: 1.0.4+26
+version: 1.0.5+27
 
 environment:
   sdk: ^3.11.4
